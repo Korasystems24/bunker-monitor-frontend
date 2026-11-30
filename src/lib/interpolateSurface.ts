@@ -2,12 +2,12 @@ import type { ParsedBeam } from '../types'
 import { BEAM_AXES, BEAM_POSITIONS } from '../config'
 import { hasDisplayHeight } from './parseMeasurement'
 
-export interface SurfaceGridOptions {
+interface SurfaceGridOptions {
   /** Paint every non-disabled positive height, not only reliable beams. */
   showAllExceptDisabled?: boolean
 }
 
-export interface SurfaceGridCell {
+interface SurfaceGridCell {
   axis: string
   position: number
   height: number

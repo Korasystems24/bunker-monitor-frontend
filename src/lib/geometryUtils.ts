@@ -1,7 +1,7 @@
 import type { BunkerGeometry, BunkerShape, SensorPlacement } from '../types'
 import { BEAM_AXES, FALLBACK_GEOMETRY } from '../config'
 
-export interface BeamXY {
+interface BeamXY {
   x: number
   y: number
 }

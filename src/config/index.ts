@@ -1,5 +1,5 @@
 // API base URL includes the version prefix; API methods append only resource paths.
-export const API_BASE_URL = (
+const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
 ).replace(/\/+$/, '')
 
@@ -20,10 +20,6 @@ export const UNITS = {
   volume: 'м³',
   mass: 'т',
 } as const
-
-// Ore density — assumption: 2.3 t/m³ (confirmed by user)
-// Used to derive mass from volume: mass_t = volume_m3 * DENSITY_T_PER_M3
-export const DENSITY_T_PER_M3 = 2.3
 
 // Beam axes in azimuthal order
 // Open question: exact azimuth of axis A (0°?) and direction (CW/CCW) — must come from /geometry

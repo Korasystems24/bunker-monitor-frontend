@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Alert } from '../../types'
 
-export interface UnseenAlerts {
+interface UnseenAlerts {
   unseenAlerts: Alert[]
   /** Call when the operator opens the alerts dropdown — marks every currently-listed alert seen. */
   markAllSeen: () => void
