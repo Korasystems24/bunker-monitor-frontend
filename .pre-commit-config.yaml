@@ -1,0 +1,10 @@
+# Проверка границ слоёв (edge-agent, ADR 0001): правила в eslint.boundaries.js. Установка: pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint (границы слоёв и стиль)
+        entry: npm run lint
+        language: system
+        files: \.(ts|tsx|js)$
+        pass_filenames: false
