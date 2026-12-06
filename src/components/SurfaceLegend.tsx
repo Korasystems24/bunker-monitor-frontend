@@ -13,11 +13,12 @@ interface SurfaceLegendProps {
  * A flat surface collapses to a single midpoint value.
  */
 export function SurfaceLegend({ min, max }: SurfaceLegendProps) {
-  const values = surfaceLegend(min, max)
+  // Слева направо — от min к max, как у шкалы HeightLegend; одна строка, чтобы не отнимать высоту у сцены.
+  const values = [...surfaceLegend(min, max)].reverse()
   return (
     <div className="flex items-center justify-center gap-2">
       <div
-        className="flex flex-col gap-0.5"
+        className="flex items-center gap-3"
         aria-label="Шкала высот поверхности руды от минимума (синий) до максимума (красный)"
       >
         {values.map((value, index) => (
