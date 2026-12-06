@@ -270,6 +270,7 @@ export function RadialBeamGrid({
                     onMouseMove={(e) => handleMouseMove(e, beamName)}
                     onMouseLeave={() => setHoveredBeam(null)}
                     onClick={() => onSelectBeam(isSelected ? null : beamName)}
+                    data-beam-select=""
                     aria-label={`${beamName}: ${
                       beam && hasDisplayHeight(beam, showAllExceptDisabled)
                         ? formatLevel(beam.height)

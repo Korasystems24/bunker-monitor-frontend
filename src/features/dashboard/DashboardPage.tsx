@@ -1,4 +1,4 @@
-import { useMemo, useState, Suspense, lazy } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { useBunkers, useLatestMeasurement, useGeometry, useBuildup } from '../../api/hooks'
 import { VesselPanel } from './VesselPanel'
@@ -9,10 +9,8 @@ import { BuildupPanel } from './BuildupPanel'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { Skeleton } from '../../components/Skeleton'
 import { detectBuildupExceptDisabled } from '../../lib/detectBuildup'
-import {
-  readShowAllExceptDisabled,
-  writeShowAllExceptDisabled,
-} from './showAllBeamsPreference'
+import { useBeamDeselect } from './useBeamDeselect'
+import { readShowAllExceptDisabled, writeShowAllExceptDisabled } from './showAllBeamsPreference'
 
 // three.js/r3f are heavy — keep them out of the main bundle until the dashboard actually renders
 const Scene3DPanel = lazy(() =>
@@ -31,6 +29,8 @@ export function DashboardPage() {
   } = useBunkers()
 
   const [selectedBeam, setSelectedBeam] = useState<string | null>(null)
+  const clearSelectedBeam = useCallback(() => setSelectedBeam(null), [])
+  useBeamDeselect(selectedBeam, clearSelectedBeam)
   const [showAllExceptDisabled, setShowAllExceptDisabled] = useState(readShowAllExceptDisabled)
 
   function updateShowAllExceptDisabled(checked: boolean) {

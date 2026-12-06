@@ -71,7 +71,10 @@ export function Scene3DPanel({
             Нет данных о лучах
           </p>
         ) : (
-          <Canvas camera={{ position: [camDist, shape.vessel_height_m * 1.1, camDist], fov: 45 }}>
+          <Canvas
+            camera={{ position: [camDist, shape.vessel_height_m * 1.1, camDist], fov: 45 }}
+            onPointerMissed={() => onSelectBeam(null)}
+          >
             <color attach="background" args={['#0b1220']} />
             <ambientLight intensity={0.7} />
             <directionalLight position={[5, 10, 5]} intensity={0.9} />

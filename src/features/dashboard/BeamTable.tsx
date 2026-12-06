@@ -117,6 +117,7 @@ export function BeamTable({
                     }}
                     onMouseLeave={() => setHoveredBeam(null)}
                     onClick={() => onSelectBeam(isSelected ? null : beamName)}
+                    data-beam-select=""
                     aria-label={`${beamName}: ${
                       hiddenDisabled || !beam ? 'нет данных' : formatLevel(displayHeight)
                     }`}
