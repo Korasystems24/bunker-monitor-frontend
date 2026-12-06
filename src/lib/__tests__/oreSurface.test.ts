@@ -5,6 +5,8 @@ import { describe, it, expect } from 'vitest'
 import {
   beamEndPoint,
   FLAT_SURFACE_M,
+  floorHeightAt,
+  ON_WALL_M,
   halfWidthsAt,
   surfaceLegend,
   surfaceMesh,
@@ -194,5 +196,49 @@ describe('beamEndPoint (point on the beam at the measured height: SRP + d·(h �
 
     expect(beamEndPoint(catalog, 'D4', 1.5)).toBeNull()
     expect(beamEndPoint(geometry, 'Z9', 1.5)).toBeNull()
+  })
+})
+
+describe('floorHeightAt (as backend floor_height)', () => {
+  it.each([
+    [0.0, 0.0, 0.0],
+    [0.9, 1.2, 0.0],
+    [1.2, 0.0, 1.4],
+    [1.4, 0.0, 1.7],
+    [0.0, 1.3, 1.55],
+    [1.6, 1.6, 2.0],
+  ])('(%f, %f) → %f', (x, y, z) => {
+    expect(floorHeightAt(UMB01_SHAPE, x, y)).toBeCloseTo(z, 3)
+  })
+})
+
+describe('surfaceMesh with shape: cells lying on the wall are not drawn', () => {
+  it('prod surface: border cells on the wall dropped, cells with ore kept', () => {
+    const all = surfaceMesh(surface)
+    const cut = surfaceMesh(surface, UMB01_SHAPE)
+
+    expect(cut.indices.length).toBeLessThan(all.indices.length)
+    expect(cut.indices.length).toBeGreaterThan(0)
+    // Каждая оставшаяся ячейка имеет узел над «дном».
+    for (let t = 0; t < cut.indices.length; t += 6) {
+      const nodes = [...cut.indices.slice(t, t + 6)]
+      const above = nodes.some((k) => {
+        const i = k % surface.nx
+        const j = (k - i) / surface.nx
+        return surface.z[j][i] - floorHeightAt(UMB01_SHAPE, surface.x[i], surface.y[j]) > ON_WALL_M
+      })
+      expect(above).toBe(true)
+    }
+  })
+
+  it('surface above the top section — nothing dropped', () => {
+    const flat: OreSurfaceGrid = {
+      ...surface,
+      z: surface.z.map((row) => row.map(() => 2.5)),
+      min: 2.5,
+      max: 2.5,
+    }
+
+    expect(surfaceMesh(flat, UMB01_SHAPE).indices).toHaveLength(2 * 17 * 17 * 3)
   })
 })

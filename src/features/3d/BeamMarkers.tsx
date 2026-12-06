@@ -79,9 +79,7 @@ export function BeamMarkers({
           } else {
             // Non-displayed beams have no measured height — use the wall/floor point
             // from /geometry, or 0 when there is no geometry at all.
-            const geomBeam = geometry?.beams.find(
-              (b) => b.axis === axis && b.position === position,
-            )
+            const geomBeam = geometry?.beams.find((b) => b.axis === axis && b.position === position)
             worldHeight = geomBeam ? geomBeam.z : 0
           }
 
@@ -142,9 +140,12 @@ export function BeamMarkers({
         )
       })}
 
-      {/* Beam name tags — always visible, so beams can be identified without hovering */}
-      {markers.map(({ beamName, x, y, worldHeight }) => {
+      {/* Beam name tags: always for beams with a displayed height; for the rest only on
+          hover/selection — 56 tags at the wall points of unreliable beams pile up */}
+      {markers.map(({ beamName, beam, x, y, worldHeight }) => {
         const isHighlighted = beamName === selectedBeam || beamName === hoveredBeam
+        const displayed = Boolean(beam && hasDisplayHeight(beam, showAllExceptDisabled))
+        if (!displayed && !isHighlighted) return null
         return (
           <Html
             key={`label-${beamName}`}

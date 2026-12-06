@@ -33,10 +33,12 @@ export function OreSurface({ surface, shape, avgLevel }: OreSurfaceProps) {
     if (!surface) return null
     previousGeometryRef.current?.dispose()
 
-    const mesh = surfaceMesh(surface)
+    const mesh = surfaceMesh(surface, shape)
     const colors = new Float32Array(mesh.heights.length * 3)
     for (let k = 0; k < mesh.heights.length; k++) {
-      const [r, g, b] = hslToRgb(heightToColor(surfaceNorm(mesh.heights[k], surface.min, surface.max)))
+      const [r, g, b] = hslToRgb(
+        heightToColor(surfaceNorm(mesh.heights[k], surface.min, surface.max)),
+      )
       colors[k * 3] = r
       colors[k * 3 + 1] = g
       colors[k * 3 + 2] = b
@@ -50,14 +52,22 @@ export function OreSurface({ surface, shape, avgLevel }: OreSurfaceProps) {
 
     previousGeometryRef.current = geom
     return geom
-  }, [surface])
+  }, [surface, shape])
 
   useEffect(() => () => previousGeometryRef.current?.dispose(), [])
 
   if (surface && bufferGeometry) {
     return (
       <mesh geometry={bufferGeometry}>
-        <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.85} metalness={0.05} />
+        <meshStandardMaterial
+          vertexColors
+          side={THREE.DoubleSide}
+          roughness={0.85}
+          metalness={0.05}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
       </mesh>
     )
   }

@@ -1,7 +1,12 @@
 import { useMemo, useState, useRef } from 'react'
 import type { ParsedBeam, BuildupZone } from '../../types'
 import type { BunkerGeometry } from '../../types'
-import { BEAM_AXES, BEAM_POSITIONS, FALLBACK_GEOMETRY, OUTER_ZONE_POSITION_THRESHOLD } from '../../config'
+import {
+  BEAM_AXES,
+  BEAM_POSITIONS,
+  FALLBACK_GEOMETRY,
+  OUTER_ZONE_POSITION_THRESHOLD,
+} from '../../config'
 import { heightToColor, computeHeightRange } from '../../lib/colorScale'
 import { formatLevel } from '../../lib/formatters'
 import { resolveBeamXY, maxBeamRadius } from '../../lib/geometryUtils'
@@ -32,7 +37,9 @@ function beamToSvgCoords(
   position: number,
   geometry: BunkerGeometry | undefined,
 ): { x: number; y: number } {
-  if (geometry) {
+  // Геометрия MBR даёт точки лучей на стенках наклонённого и повёрнутого датчика — они не
+  // ложатся на спицы осей A…H этой схемы. Для неё — схема «ось × позиция», как без геометрии.
+  if (geometry && geometry.source !== 'mbr') {
     // Geometry has real-world x/y; normalise to SVG space
     const maxR = maxBeamRadius(geometry)
     const { x: rx, y: ry } = resolveBeamXY(axis, position, geometry, maxR)
@@ -151,28 +158,30 @@ export function RadialBeamGrid({
                       >
                         {axis}
                       </text>
-                      {flagged && zone && (() => {
-                        // Position further out along the same spoke direction as the label
-                        // itself (not a fixed screen-space offset) — otherwise "down" on screen
-                        // means "toward center" for axes in the upper half (e.g. C), which made
-                        // the icon land on top of that axis' outer beam dot instead of past the label.
-                        const iconR = lr + 18
-                        const iconX = CENTER + iconR * Math.cos(azimuthRad)
-                        const iconY = CENTER - iconR * Math.sin(azimuthRad)
-                        return (
-                          <text
-                            x={iconX}
-                            y={iconY}
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            fill={severitySvgColor(zone.severity)}
-                            fontSize="14"
-                            aria-label={`Возможное налипание, ось ${axis}: ${severityLabel(zone.severity)}`}
-                          >
-                            {severityIcon(zone.severity)}
-                          </text>
-                        )
-                      })()}
+                      {flagged &&
+                        zone &&
+                        (() => {
+                          // Position further out along the same spoke direction as the label
+                          // itself (not a fixed screen-space offset) — otherwise "down" on screen
+                          // means "toward center" for axes in the upper half (e.g. C), which made
+                          // the icon land on top of that axis' outer beam dot instead of past the label.
+                          const iconR = lr + 18
+                          const iconX = CENTER + iconR * Math.cos(azimuthRad)
+                          const iconY = CENTER - iconR * Math.sin(azimuthRad)
+                          return (
+                            <text
+                              x={iconX}
+                              y={iconY}
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                              fill={severitySvgColor(zone.severity)}
+                              fontSize="14"
+                              aria-label={`Возможное налипание, ось ${axis}: ${severityLabel(zone.severity)}`}
+                            >
+                              {severityIcon(zone.severity)}
+                            </text>
+                          )
+                        })()}
                     </g>
                   )
                 })()}
@@ -272,17 +281,17 @@ export function RadialBeamGrid({
                   {(isHovered || isSelected) &&
                     beam &&
                     hasDisplayHeight(beam, showAllExceptDisabled) && (
-                    <text
-                      x={x}
-                      y={y - radius - 4}
-                      textAnchor="middle"
-                      fill="#e2e8f0"
-                      fontSize="8"
-                      fontFamily="monospace"
-                    >
-                      {beam.height.toFixed(2)}
-                    </text>
-                  )}
+                      <text
+                        x={x}
+                        y={y - radius - 4}
+                        textAnchor="middle"
+                        fill="#e2e8f0"
+                        fontSize="8"
+                        fontFamily="monospace"
+                      >
+                        {beam.height.toFixed(2)}
+                      </text>
+                    )}
                 </g>
               )
             }),

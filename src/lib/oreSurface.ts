@@ -27,7 +27,15 @@ export interface SurfaceMesh {
  * (x[i], z[j][i], y[j]) — X/Y are the bunker footprint, the height is the
  * three.js Y axis. Each grid cell becomes two triangles.
  */
-export function surfaceMesh(s: OreSurfaceGrid): SurfaceMesh {
+/** Узел ближе этого к «дну» под ним считается лежащим на стенке (руды над ним нет). */
+export const ON_WALL_M = 0.01
+
+/**
+ * Треугольная сетка поверхности. С `shape` ячейки, у которых все 4 узла лежат на
+ * стенке (backend поднял их до «дна»), не рисуются: там руды нет, а поверхность
+ * совпала бы со стенкой бункера и мерцала бы вместе с ней.
+ */
+export function surfaceMesh(s: OreSurfaceGrid, shape?: BunkerShape): SurfaceMesh {
   const { nx, ny, x, y, z } = s
   const count = nx * ny
   const positions = new Float32Array(count * 3)
@@ -44,6 +52,13 @@ export function surfaceMesh(s: OreSurfaceGrid): SurfaceMesh {
     }
   }
 
+  const onWall = (k: number): boolean => {
+    if (!shape) return false
+    const i = k % nx
+    const j = (k - i) / nx
+    return heights[k] - floorHeightAt(shape, x[i], y[j]) <= ON_WALL_M
+  }
+
   const indices: number[] = []
   for (let j = 0; j < ny - 1; j++) {
     for (let i = 0; i < nx - 1; i++) {
@@ -51,6 +66,7 @@ export function surfaceMesh(s: OreSurfaceGrid): SurfaceMesh {
       const b = a + 1
       const c = a + nx
       const d = c + 1
+      if (onWall(a) && onWall(b) && onWall(c) && onWall(d)) continue
       indices.push(a, b, c)
       indices.push(b, d, c)
     }
@@ -155,4 +171,26 @@ export function beamEndPoint(
     y: geometry.sensor.y + dir_y * t,
     z: height,
   }
+}
+
+/**
+ * «Дно» под точкой (x, y): наименьшая высота, на которой точка помещается в сечение
+ * (как `floor_height` в backend). Внутри нижнего сечения — `bottom_height_m`; если не
+ * помещается и на верхнем сечении — `top_height_m`. Бисекция, точность < 1 мм.
+ */
+export function floorHeightAt(shape: BunkerShape, x: number, y: number): number {
+  const fits = (z: number): boolean => {
+    const [hx, hy] = halfWidthsAt(shape, z)
+    return Math.abs(x) <= hx && Math.abs(y) <= hy
+  }
+  if (fits(shape.bottom_height_m)) return shape.bottom_height_m
+  if (!fits(shape.top_height_m)) return shape.top_height_m
+  let low = shape.bottom_height_m
+  let high = shape.top_height_m
+  for (let step = 0; step < 40; step++) {
+    const middle = (low + high) / 2
+    if (fits(middle)) high = middle
+    else low = middle
+  }
+  return high
 }

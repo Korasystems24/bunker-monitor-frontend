@@ -77,11 +77,7 @@ export function Scene3DPanel({
             <directionalLight position={[5, 10, 5]} intensity={0.9} />
 
             <BunkerShape shape={shape} />
-            <OreSurface
-              surface={surface}
-              shape={shape}
-              avgLevel={measurement?.avg_level ?? null}
-            />
+            <OreSurface surface={surface} shape={shape} avgLevel={measurement?.avg_level ?? null} />
             <BeamMarkers
               beams={parsedBeams}
               geometry={geometry}
