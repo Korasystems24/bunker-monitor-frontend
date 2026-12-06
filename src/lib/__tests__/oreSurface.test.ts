@@ -1,9 +1,12 @@
-// Поверхность руды из backend (поле surface в /measurements/latest) и геометрия MBR.
+// Поверхность руды из backend (поле surface в /measurements/latest) и геометрия бункера.
 // edge-agent, docs/plans/mbr-surface-rendering.md, шаг 8. Фикстуры — кадр прода 30.11.2026
 // (лучи GetVessel UMB01), поверхность посчитана backend (IDW, p = 3), геометрия — как /geometry.
 import { describe, it, expect } from 'vitest'
 import {
   beamEndPoint,
+  BUNKER_TO_WORLD_SCALE,
+  bunkerToWorld,
+  sectionLevels,
   FLAT_SURFACE_M,
   surfaceColorRange,
   floorHeightAt,
@@ -46,7 +49,7 @@ const tiny: OreSurfaceGrid = {
 }
 
 describe('surfaceMesh', () => {
-  it('one vertex per node, three.js order [x, height, y], vertex k = j·nx + i', () => {
+  it('one vertex per node, three.js order [x, height, y], row by row', () => {
     const mesh = surfaceMesh(tiny)
 
     expect(mesh.positions).toHaveLength(3 * 2 * 3)
@@ -95,7 +98,7 @@ describe('surfaceNorm', () => {
 })
 
 describe('surfaceLegend', () => {
-  it('5 values from max to min with step (max − min) / 4, as in MBR', () => {
+  it('5 evenly spaced values from max to min', () => {
     const values = surfaceLegend(1.0, 2.0)
 
     expect(values).toHaveLength(5)
@@ -108,15 +111,24 @@ describe('surfaceLegend', () => {
   })
 })
 
-describe('halfWidthsAt (sections as in MBR: linear bottom → middle → top, vertical above)', () => {
+describe('sectionLevels (part heights accumulate from the floor)', () => {
+  it('UMB01: parts 0 / 1.4 / 2.0 m → 0, 1.4, 3.4 m', () => {
+    const [z2, z3, z4] = sectionLevels(UMB01_SHAPE)
+    expect(z2).toBeCloseTo(0)
+    expect(z3).toBeCloseTo(1.4)
+    expect(z4).toBeCloseTo(3.4)
+  })
+})
+
+describe('halfWidthsAt (UMB01: 0…1.4 m middle section, 1.4…3.4 m middle → top)', () => {
   it.each([
-    [0.0, 0.9, 1.2],
-    [-0.5, 0.9, 1.2],
-    [0.7, 1.05, 1.2],
+    [0.0, 1.2, 1.2],
+    [-0.5, 1.2, 1.2],
+    [0.7, 1.2, 1.2],
     [1.4, 1.2, 1.2],
-    [1.7, 1.4, 1.4],
-    [2.0, 1.6, 1.6],
+    [2.4, 1.4, 1.4],
     [3.4, 1.6, 1.6],
+    [4.0, 1.6, 1.6],
   ])('z = %f → (%f, %f)', (z, hx, hy) => {
     const [x, y] = halfWidthsAt(UMB01_SHAPE, z)
     expect(x).toBeCloseTo(hx)
@@ -125,14 +137,13 @@ describe('halfWidthsAt (sections as in MBR: linear bottom → middle → top, ve
 })
 
 describe('vesselRings (bunker shell)', () => {
-  it('bottom, middle, top section, then vertical wall to vessel height', () => {
+  it('UMB01: no bottom part — straight 2.4 × 2.4 to 1.4 m, then widening to 3.2 × 3.2 at 3.4 m', () => {
     const rings = vesselRings(UMB01_SHAPE)
 
-    expect(rings).toHaveLength(4)
+    expect(rings).toHaveLength(3)
     const expected = [
-      [0.9, 1.2, 0.0],
+      [1.2, 1.2, 0.0],
       [1.2, 1.2, 1.4],
-      [1.6, 1.6, 2.0],
       [1.6, 1.6, 3.4],
     ]
     rings.forEach((ring, i) => {
@@ -142,11 +153,13 @@ describe('vesselRings (bunker shell)', () => {
     })
   })
 
-  it('no vertical ring when the vessel ends at the top section', () => {
-    const rings = vesselRings({ ...UMB01_SHAPE, vessel_height_m: 2.0 })
+  it('all three parts and a vertical run above them', () => {
+    const rings = vesselRings({ ...UMB01_SHAPE, bottom_height_m: 0.5, vessel_height_m: 4.5 })
 
-    expect(rings).toHaveLength(3)
-    expect(rings[2].z).toBeCloseTo(2.0)
+    expect(rings.map((r) => r.z)).toEqual([0, 0.5, 1.9, 3.9, 4.5])
+    expect(rings[0].xHalf).toBeCloseTo(0.9)
+    expect(rings[1].xHalf).toBeCloseTo(1.2)
+    expect(rings[3].xHalf).toBeCloseTo(1.6)
   })
 
   it('every surface node lies inside the shell (not below the wall)', () => {
@@ -160,7 +173,7 @@ describe('vesselRings (bunker shell)', () => {
   })
 })
 
-describe('beamEndPoint (point on the beam at the measured height: SRP + d·(h − SRP.z)/d.z)', () => {
+describe('beamEndPoint (point on the beam at the measured height)', () => {
   it('D4 at 1.599 m: on the beam line, at that height, inside the bunker', () => {
     const p = must(beamEndPoint(geometry, 'D4', 1.599))
     const d4 = beamOf('D4')
@@ -203,20 +216,37 @@ describe('beamEndPoint (point on the beam at the measured height: SRP + d·(h �
 describe('floorHeightAt (as backend floor_height)', () => {
   it.each([
     [0.0, 0.0, 0.0],
-    [0.9, 1.2, 0.0],
-    [1.2, 0.0, 1.4],
-    [1.4, 0.0, 1.7],
-    [0.0, 1.3, 1.55],
-    [1.6, 1.6, 2.0],
+    [1.2, 1.2, 0.0],
+    [1.4, 0.0, 2.4],
+    [0.0, 1.3, 1.9],
+    [1.6, 1.6, 3.4],
   ])('(%f, %f) → %f', (x, y, z) => {
     expect(floorHeightAt(UMB01_SHAPE, x, y)).toBeCloseTo(z, 3)
   })
 })
 
+// Поверхность шире среднего сечения (сетка по верхнему 3.2 × 3.2) на уровне 1.8 м:
+// у краёв узлы подняты до «дна» стенки — так проверяется обрезка по стенке.
+const WIDE_AXIS = Array.from({ length: 18 }, (_, k) => -1.6 + (k * 3.2) / 17)
+const wide: OreSurfaceGrid = {
+  nx: 18,
+  ny: 18,
+  x: WIDE_AXIS,
+  y: WIDE_AXIS,
+  z: WIDE_AXIS.map((y) => WIDE_AXIS.map((x) => Math.max(1.8, floorHeightAt(UMB01_SHAPE, x, y)))),
+  min: 1.8,
+  max: 3.4,
+}
+
 describe('surfaceMesh with shape: cells lying on the wall are not drawn', () => {
-  it('prod surface: border cells on the wall dropped, cells with ore kept', () => {
-    const all = surfaceMesh(surface)
-    const cut = surfaceMesh(surface, UMB01_SHAPE)
+  it('prod surface lies within the middle section: nothing dropped', () => {
+    expect(surface.x[0]).toBeCloseTo(-1.2)
+    expect(surfaceMesh(surface, UMB01_SHAPE).indices).toHaveLength(2 * 17 * 17 * 3)
+  })
+
+  it('surface wider than the vessel at its level: wall cells dropped, cells with ore kept', () => {
+    const all = surfaceMesh(wide)
+    const cut = surfaceMesh(wide, UMB01_SHAPE)
 
     expect(cut.indices.length).toBeLessThan(all.indices.length)
     expect(cut.indices.length).toBeGreaterThan(0)
@@ -224,27 +254,44 @@ describe('surfaceMesh with shape: cells lying on the wall are not drawn', () => 
     for (let t = 0; t < cut.indices.length; t += 6) {
       const nodes = [...cut.indices.slice(t, t + 6)]
       const above = nodes.some((k) => {
-        const i = k % surface.nx
-        const j = (k - i) / surface.nx
-        return surface.z[j][i] - floorHeightAt(UMB01_SHAPE, surface.x[i], surface.y[j]) > ON_WALL_M
+        const i = k % wide.nx
+        const j = (k - i) / wide.nx
+        return wide.z[j][i] - floorHeightAt(UMB01_SHAPE, wide.x[i], wide.y[j]) > ON_WALL_M
       })
       expect(above).toBe(true)
     }
   })
 
-  it('surface above the top section — nothing dropped', () => {
+  it('wall nodes next to ore: moved to the wall at the ore height, not up the wall', () => {
+    const plain = surfaceMesh(wide)
+    const cut = surfaceMesh(wide, UMB01_SHAPE)
+    const used = new Set(cut.indices)
+    let moved = 0
+
+    for (const k of used) {
+      const h = cut.heights[k]
+      const [hx, hy] = halfWidthsAt(UMB01_SHAPE, h)
+      expect(Math.abs(cut.positions[k * 3])).toBeLessThanOrEqual(hx + 1e-6)
+      expect(Math.abs(cut.positions[k * 3 + 2])).toBeLessThanOrEqual(hy + 1e-6)
+      expect(h).toBeCloseTo(1.8) // ни одна вершина не уходит вверх по стенке
+      if (h !== plain.heights[k]) moved++
+    }
+    expect(moved).toBeGreaterThan(0)
+  })
+
+  it('surface at the top of the vessel — nothing dropped', () => {
     const flat: OreSurfaceGrid = {
       ...surface,
-      z: surface.z.map((row) => row.map(() => 2.5)),
-      min: 2.5,
-      max: 2.5,
+      z: surface.z.map((row) => row.map(() => 3.4)),
+      min: 3.4,
+      max: 3.4,
     }
 
     expect(surfaceMesh(flat, UMB01_SHAPE).indices).toHaveLength(2 * 17 * 17 * 3)
   })
 })
 
-describe('surfaceColorRange (5th…95th percentile of nodes, as the MBR legend)', () => {
+describe('surfaceColorRange (5th…95th percentile of nodes)', () => {
   it('cuts the extreme nodes: 0…100 in 101 nodes → 5…95', () => {
     const values = Array.from({ length: 101 }, (_, k) => k)
     const grid: OreSurfaceGrid = {
@@ -269,6 +316,14 @@ describe('surfaceColorRange (5th…95th percentile of nodes, as the MBR legend)'
     expect(range.max - range.min).toBeLessThan(surface.max - surface.min)
   })
 
+  it('with shape: nodes lying on the wall (up to the vessel top) do not stretch the scale', () => {
+    const plain = surfaceColorRange(wide)
+    const ore = surfaceColorRange(wide, UMB01_SHAPE)
+
+    expect(plain.max).toBeCloseTo(3.4) // угловые узлы на стенке у верха сосуда
+    expect(ore).toEqual({ min: 1.8, max: 1.8 })
+  })
+
   it('flat surface — its own height', () => {
     const flat: OreSurfaceGrid = {
       ...tiny,
@@ -281,5 +336,27 @@ describe('surfaceColorRange (5th…95th percentile of nodes, as the MBR legend)'
     }
 
     expect(surfaceColorRange(flat)).toEqual({ min: 1.5, max: 1.5 })
+  })
+})
+
+describe('BUNKER_TO_WORLD_SCALE (bunker axes → three.js without a mirror)', () => {
+  it('the axis swap together with the scale keeps right-handed axes', () => {
+    const [sx, sy, sz] = BUNKER_TO_WORLD_SCALE
+    const toWorld = ([x, y, z]: number[]) => [x * sx, z * sy, y * sz]
+    const ex = toWorld([1, 0, 0])
+    const ey = toWorld([0, 1, 0])
+    const ez = toWorld([0, 0, 1])
+    const cross = [
+      ex[1] * ey[2] - ex[2] * ey[1],
+      ex[2] * ey[0] - ex[0] * ey[2],
+      ex[0] * ey[1] - ex[1] * ey[0],
+    ]
+    expect(cross.map((v) => v + 0)).toEqual(ez.map((v) => v + 0))
+  })
+})
+
+describe('bunkerToWorld (same mapping as the mirrored group, for objects outside it)', () => {
+  it('(x, y, z) → [x, z, −y]', () => {
+    expect(bunkerToWorld(1.2, -1.19712, 3.2)).toEqual([1.2, 3.2, 1.19712])
   })
 })

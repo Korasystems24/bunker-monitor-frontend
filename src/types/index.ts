@@ -40,7 +40,7 @@ export interface Measurement {
   mass: number | null
   volume: number | null
   beams: Beam[]
-  // null when the backend has no surface (no reliable beams or no MBR geometry).
+  // null when the backend has no surface (no reliable beams or no sensor geometry).
   surface: OreSurfaceGrid | null
 }
 
@@ -92,21 +92,20 @@ export interface BeamGeometryPoint {
   x: number
   y: number
   z: number
-  // Beam direction in the bunker's own axes (from MBR geometry only; absent for catalog).
+  // Beam direction in the bunker's own axes (only with geometry from the sensor config; absent for catalog).
   dir_x?: number
   dir_y?: number
   dir_z?: number
   min_height?: number
 }
 
-// Production vessel model (from the УЛМ-3D Configurator): a rectangular-footprint
-// tank tapering through three cross-section levels (bottom → middle → top), each with
-// its own independent width along X and Y (not a shape of revolution — X and Y differ),
-// plus an overall vessel height (may exceed `top_height_m`: a straight vertical section
-// — e.g. a mounting collar/headspace above the top cross-section — keeps `top_x_m`/
-// `top_y_m` up to `vessel_height_m`) and the footprint's rotation around the vertical
-// (OZ) axis, always a multiple of 90°. All values come from the Configurator via
-// /geometry — the frontend never computes or hardcodes them (see README, open question №5).
+// Vessel model: a rectangular-footprint tank of three parts standing on each other
+// from the floor (z = 0) — bottom (bottom → middle section), middle (constant middle
+// section), top (middle → top section). `*_height_m` are the HEIGHTS OF THE PARTS,
+// not section levels; see `sectionLevels` in lib/oreSurface.ts. Above the top part
+// the walls are vertical up to `vessel_height_m`. X and Y widths are independent; the
+// footprint can be rotated around the vertical (OZ) axis by a multiple of 90°. All
+// values come from /geometry.
 export interface BunkerShape {
   type: 'tiered_rect'
   bottom_x_m: number
@@ -139,7 +138,7 @@ export interface SensorPlacement {
   z: number
   tilt_x_deg: number
   tilt_y_deg: number
-  // Raw MBR sensor angles (present only when geometry comes from MBR).
+  // Raw sensor angles (present only with geometry from the sensor config).
   alfa?: number
   beta?: number
   gamma?: number
@@ -150,7 +149,7 @@ export interface BunkerGeometry {
   shape: BunkerShape
   sensor: SensorPlacement
   beams: BeamGeometryPoint[]
-  // 'mbr' — geometry reconstructed from the MBR config; 'catalog' — fallback catalog geometry.
+  // 'mbr' — geometry from the sensor config; 'catalog' — fallback catalog geometry.
   source?: 'mbr' | 'catalog'
 }
 

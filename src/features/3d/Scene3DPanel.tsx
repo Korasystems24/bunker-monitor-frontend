@@ -12,7 +12,7 @@ import { BeamMarkers } from './BeamMarkers'
 import { SensorMarker } from './SensorMarker'
 import { HeightLegend } from '../../components/HeightLegend'
 import { SurfaceLegend } from '../../components/SurfaceLegend'
-import { surfaceColorRange } from '../../lib/oreSurface'
+import { BUNKER_TO_WORLD_SCALE, surfaceColorRange } from '../../lib/oreSurface'
 import { Skeleton } from '../../components/Skeleton'
 
 interface Scene3DPanelProps {
@@ -37,8 +37,11 @@ export function Scene3DPanel({
   const shape = geometry?.shape ?? FALLBACK_BUNKER_SHAPE
   const sensor = geometry?.sensor ?? FALLBACK_SENSOR
   const surface = measurement?.surface ?? null
-  // Шкала цвета — 5…95-й перцентили узлов (как легенда MBR), одна для поверхности, меток и легенды.
-  const colorRange = useMemo(() => (surface ? surfaceColorRange(surface) : null), [surface])
+  // Шкала цвета — 5…95-й перцентили узлов, одна для поверхности, меток и легенды.
+  const colorRange = useMemo(
+    () => (surface ? surfaceColorRange(surface, shape) : null),
+    [surface, shape],
+  )
 
   const heightRange = useMemo(
     () =>
@@ -82,16 +85,26 @@ export function Scene3DPanel({
             <ambientLight intensity={0.7} />
             <directionalLight position={[5, 10, 5]} intensity={0.9} />
 
-            <BunkerShape shape={shape} />
-            <OreSurface surface={surface} shape={shape} avgLevel={measurement?.avg_level ?? null} />
-            <BeamMarkers
-              beams={parsedBeams}
-              geometry={geometry}
-              colorRange={colorRange}
-              selectedBeam={selectedBeam}
-              onSelectBeam={onSelectBeam}
-              showAllExceptDisabled={showAllExceptDisabled}
-            />
+            {/* Компоненты ставят точку бункера (x, y, z) как [x, z, y]; перестановка двух осей —
+                зеркало. Отражение по Z мира даёт [x, z, −y]: правые оси бункера
+                переходят в правые оси three.js без зеркала. Подписи — DOM (Html), не отражаются. */}
+            <group scale={BUNKER_TO_WORLD_SCALE}>
+              <BunkerShape shape={shape} />
+              <OreSurface
+                surface={surface}
+                shape={shape}
+                avgLevel={measurement?.avg_level ?? null}
+              />
+              <BeamMarkers
+                beams={parsedBeams}
+                geometry={geometry}
+                colorRange={colorRange}
+                selectedBeam={selectedBeam}
+                onSelectBeam={onSelectBeam}
+                showAllExceptDisabled={showAllExceptDisabled}
+              />
+            </group>
+            {/* Датчик — вне группы: его линии в отражённой группе не рисуются. */}
             <SensorMarker sensor={sensor} boresightLength={shape.vessel_height_m * 0.35} />
 
             <gridHelper args={[maxExtent * 2, 10, '#1e293b', '#1e293b']} />

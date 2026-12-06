@@ -118,11 +118,10 @@ function buildTieredWireframeGeometry(rings: Ring[]): THREE.BufferGeometry {
 /**
  * Bunker envelope: the production "tiered_rect" vessel model from /geometry
  * (or the dev fallback shape). The wall rings come from `vesselRings(shape)`:
- * the three MBR cross-sections — bottom, middle and top, each with its own
- * independent X/Y half-widths — plus a straight vertical run to
- * `vessel_height_m` when it is above `top_height_m` (e.g. a mounting collar /
- * headspace). Below the bottom and above the top the walls are vertical, which
- * is exactly how the backend's `half_widths` treats them, so the ore surface
+ * the vessel parts stacked from the floor (bottom → middle section, constant
+ * middle section, middle → top section), each section with independent X/Y
+ * half-widths, plus a vertical run to `vessel_height_m` when it is higher —
+ * exactly how the backend's `half_widths` treats them, so the ore surface
  * never pokes through a wall. Rotated around the vertical axis by
  * `rotation_deg` (always a multiple of 90°, per the Configurator). Rendered as
  * a translucent shell with edge lines so the ore surface and beam markers

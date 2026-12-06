@@ -34,7 +34,7 @@ export function OreSurface({ surface, shape, avgLevel }: OreSurfaceProps) {
     previousGeometryRef.current?.dispose()
 
     const mesh = surfaceMesh(surface, shape)
-    const range = surfaceColorRange(surface)
+    const range = surfaceColorRange(surface, shape)
     const colors = new Float32Array(mesh.heights.length * 3)
     for (let k = 0; k < mesh.heights.length; k++) {
       const [r, g, b] = hslToRgb(heightToColor(surfaceNorm(mesh.heights[k], range.min, range.max)))

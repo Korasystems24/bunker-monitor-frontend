@@ -1,4 +1,6 @@
+import * as THREE from 'three'
 import { Line } from '@react-three/drei'
+import { bunkerToWorld } from '../../lib/oreSurface'
 import { sensorBoresightDirection } from '../../lib/geometryUtils'
 import type { SensorPlacement } from '../../types'
 
@@ -27,18 +29,23 @@ const HEAD_HEIGHT = 0.26
  */
 export function SensorMarker({ sensor, boresightLength }: SensorMarkerProps) {
   const dir = sensorBoresightDirection(sensor)
-  // World Y is height, world X/Z are the tank's X/Y (same [x, z, y] swap as `position` below).
-  const boresightEnd: [number, number, number] = [
+  // Датчик рисуется вне отражённой группы сцены: координаты переводятся в мир явно.
+  const position = bunkerToWorld(sensor.x, sensor.y, sensor.z)
+  const boresightEnd = bunkerToWorld(
     dir.x * boresightLength,
-    dir.z * boresightLength,
     dir.y * boresightLength,
-  ]
-  const position: [number, number, number] = [sensor.x, sensor.z, sensor.y]
+    dir.z * boresightLength,
+  )
+  // Конус по умолчанию смотрит вершиной вверх (+Y); поворачиваем вершину вдоль оси датчика.
+  const headRotation = new THREE.Quaternion().setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(...boresightEnd).normalize(),
+  )
 
   return (
     <group position={position}>
-      {/* Sensor head — apex pointing down into the bunker */}
-      <mesh rotation={[Math.PI, 0, 0]}>
+      {/* Sensor head — apex along the boresight, into the bunker */}
+      <mesh quaternion={headRotation}>
         <coneGeometry args={[HEAD_RADIUS, HEAD_HEIGHT, 16]} />
         <meshStandardMaterial color="#f59e0b" emissive="#78350f" emissiveIntensity={0.4} />
       </mesh>

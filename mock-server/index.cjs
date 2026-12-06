@@ -6,13 +6,13 @@ const express = require('express')
 const cors = require('cors')
 
 // Prod-frame fixtures (30.11.2026): beams and surface for bunker-1 come from the
-// real UMB01 capture; its geometry is the /geometry payload reconstructed from MBR.
+// real UMB01 capture; its geometry is the /geometry payload from the sensor config.
 const BEAMS_UMB01 = require('./fixtures/beams-umb01.json')
 const SURFACE_UMB01 = require('./fixtures/surface-umb01.json')
 const GEOMETRY_UMB01 = require('./fixtures/geometry-umb01.json')
 // Levels/volume of the same frame (GetVessel 30.11.2026, edge-agent
 // context/3d/fixtures/wcf-prod-2026-11-30/GetVessel.xml); mass is not in the frame —
-// volume × ProductDensity 0.9, as MBR computes it.
+// volume × product density 0.9.
 const LEVELS_UMB01 = {
   avg_level: 1.779,
   min_level: 1.288,
@@ -35,10 +35,10 @@ const AXIS_AZIMUTHS_DEG = { A: 0, B: 45, C: 90, D: 135, E: 180, F: 225, G: 270, 
 const RADIUS_FRACTIONS = [0.1, 0.22, 0.34, 0.46, 0.58, 0.70, 0.82, 0.95]
 const DENSITY_T_PER_M3 = 2.3 // ore density, t/m³
 
-// Production vessel model ("tiered_rect", from the Configurator): rectangular
-// footprint tapering through bottom → middle → top cross-sections (independent
-// X/Y widths per level) + overall vessel height + footprint rotation (multiple
-// of 90°). See src/types/index.ts (BunkerShape) and API.md for the full contract.
+// Vessel model ("tiered_rect"): rectangular footprint, parts stacked
+// from the floor — bottom (bottom → middle section), middle (constant), top
+// (middle → top section); *_height_m are part HEIGHTS, not levels. Independent
+// X/Y widths, overall vessel height, footprint rotation (multiple of 90°). See src/types/index.ts (BunkerShape) and API.md for the full contract.
 const BUNKER_SHAPES = {
   'bunker-1': {
     type: 'tiered_rect',
@@ -65,7 +65,7 @@ const BUNKER_SHAPES = {
     middle_height_m: 1.8,
     top_x_m: 4.6,
     top_y_m: 4.0,
-    top_height_m: 3.0,
+    top_height_m: 2.8,
     vessel_height_m: 4.6,
     full_volume_m3: 41.2,
     rotation_deg: 90,
