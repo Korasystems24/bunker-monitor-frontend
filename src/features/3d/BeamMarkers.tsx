@@ -5,7 +5,7 @@ import type { BunkerGeometry, ParsedBeam } from '../../types'
 import { BEAM_AXES, BEAM_POSITIONS, FALLBACK_BUNKER_SHAPE } from '../../config'
 import { resolveBeamXY, maxBeamRadius, maxShapeHorizontalExtent } from '../../lib/geometryUtils'
 import { heightToColor, computeHeightRange } from '../../lib/colorScale'
-import { beamEndPoint } from '../../lib/oreSurface'
+import { beamEndPoint, surfaceNorm } from '../../lib/oreSurface'
 import { BeamTooltip } from '../dashboard/BeamTooltip'
 import { hasDisplayHeight, isBeamDisabled } from '../../lib/parseMeasurement'
 
@@ -15,18 +15,24 @@ interface BeamMarkersProps {
   selectedBeam: string | null
   onSelectBeam: (name: string | null) => void
   showAllExceptDisabled?: boolean
+  /** min/max поверхности: годные лучи красятся той же шкалой, что и поверхность. */
+  colorRange?: { min: number; max: number } | null
 }
 
-const MARKER_RADIUS = 0.06
+const MARKER_RADIUS = 0.04
+const UNRELIABLE_COLOR = '#64748b'
 
 /**
  * One marker per beam, positioned at its real (or fallback) x/y and at its
- * measured height. Beams with a displayed height render as solid coloured
- * spheres; the rest as translucent wireframe octahedra — a distinct shape, not
- * just a dimmer colour, per the project's colourblind-accessibility rule.
- * With showAllExceptDisabled, every non-disabled positive height from the
- * backend is displayed and Disabled beams are omitted. Click selects a beam
- * (synced with the 2D grid); hover/selection shows the shared tooltip.
+ * measured height. Reliable beams — the ones the ore surface is built from —
+ * render as solid spheres coloured on the surface's own scale (so a marker
+ * matches the surface under it) and are always labelled. All other beams are
+ * small grey translucent wireframe octahedra with no height colour — a distinct
+ * shape, not just a dimmer colour, per the colourblind-accessibility rule — and
+ * are labelled only on hover/selection. With showAllExceptDisabled, unreliable
+ * beams with a positive height sit at that height and Disabled beams are
+ * omitted. Click selects a beam (synced with the 2D grid); hover/selection
+ * shows the shared tooltip.
  */
 export function BeamMarkers({
   beams,
@@ -34,6 +40,7 @@ export function BeamMarkers({
   selectedBeam,
   onSelectBeam,
   showAllExceptDisabled = false,
+  colorRange = null,
 }: BeamMarkersProps) {
   const [hoveredBeam, setHoveredBeam] = useState<string | null>(null)
 
@@ -43,12 +50,14 @@ export function BeamMarkers({
     return map
   }, [beams])
 
+  // Без поверхности — шкала по годным лучам (их же и красим).
   const heightRange = useMemo(
     () =>
+      colorRange ??
       computeHeightRange(
-        beams.filter((beam) => hasDisplayHeight(beam, showAllExceptDisabled)).map((b) => b.height),
+        beams.filter((beam) => hasDisplayHeight(beam, false)).map((b) => b.height),
       ),
-    [beams, showAllExceptDisabled],
+    [beams, colorRange],
   )
 
   const fallbackMaxRadius = geometry
@@ -96,17 +105,11 @@ export function BeamMarkers({
     <group>
       {markers.map(({ beamName, beam, x, y, worldHeight }) => {
         const isSelected = selectedBeam === beamName
-        const solid = showAllExceptDisabled
-          ? Boolean(beam && hasDisplayHeight(beam, true))
-          : Boolean(beam?.reliable)
-        let color = '#4b5563'
-        if (beam && hasDisplayHeight(beam, showAllExceptDisabled)) {
-          const norm =
-            heightRange.max === heightRange.min
-              ? 0.5
-              : (beam.height - heightRange.min) / (heightRange.max - heightRange.min)
-          color = heightToColor(norm)
-        }
+        const solid = Boolean(beam && hasDisplayHeight(beam, false))
+        const color =
+          beam && solid && beam.height !== null
+            ? heightToColor(surfaceNorm(beam.height, heightRange.min, heightRange.max))
+            : UNRELIABLE_COLOR
 
         return (
           <mesh
@@ -132,7 +135,7 @@ export function BeamMarkers({
               color={color}
               wireframe={!solid}
               transparent={!solid}
-              opacity={solid ? 1 : 0.6}
+              opacity={solid ? 1 : 0.45}
               emissive={isSelected ? '#60a5fa' : '#000000'}
               emissiveIntensity={isSelected ? 0.6 : 0}
             />
@@ -140,12 +143,12 @@ export function BeamMarkers({
         )
       })}
 
-      {/* Beam name tags: always for beams with a displayed height; for the rest only on
-          hover/selection — 56 tags at the wall points of unreliable beams pile up */}
+      {/* Beam name tags: always for reliable beams (the surface's own points); for the rest
+          only on hover/selection — dozens of tags of unreliable beams pile up */}
       {markers.map(({ beamName, beam, x, y, worldHeight }) => {
         const isHighlighted = beamName === selectedBeam || beamName === hoveredBeam
-        const displayed = Boolean(beam && hasDisplayHeight(beam, showAllExceptDisabled))
-        if (!displayed && !isHighlighted) return null
+        const reliable = Boolean(beam && hasDisplayHeight(beam, false))
+        if (!reliable && !isHighlighted) return null
         return (
           <Html
             key={`label-${beamName}`}

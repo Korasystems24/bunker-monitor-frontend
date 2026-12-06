@@ -81,6 +81,7 @@ export function Scene3DPanel({
             <BeamMarkers
               beams={parsedBeams}
               geometry={geometry}
+              colorRange={surface ? { min: surface.min, max: surface.max } : null}
               selectedBeam={selectedBeam}
               onSelectBeam={onSelectBeam}
               showAllExceptDisabled={showAllExceptDisabled}
