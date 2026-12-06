@@ -10,6 +10,16 @@ const cors = require('cors')
 const BEAMS_UMB01 = require('./fixtures/beams-umb01.json')
 const SURFACE_UMB01 = require('./fixtures/surface-umb01.json')
 const GEOMETRY_UMB01 = require('./fixtures/geometry-umb01.json')
+// Levels/volume of the same frame (GetVessel 30.11.2026, edge-agent
+// context/3d/fixtures/wcf-prod-2026-11-30/GetVessel.xml); mass is not in the frame —
+// volume × ProductDensity 0.9, as MBR computes it.
+const LEVELS_UMB01 = {
+  avg_level: 1.779,
+  min_level: 1.288,
+  max_level: 2.528,
+  volume: 10.035,
+  mass: 9.032,
+}
 
 const app = express()
 const PORT = 3001
@@ -380,10 +390,10 @@ app.get('/api/v1/bunkers/:bunker_id/measurements/latest', (req, res) => {
   const list = history[bunker_id]
   if (!list || list.length === 0) return res.status(404).json({ error: 'No measurements' })
   const latest = list[list.length - 1]
-  // bunker-1 mirrors the real UMB01 frame: live level fields, but the captured
-  // 64 beams and the backend-computed surface grid.
+  // bunker-1 mirrors the real UMB01 frame: its levels, volume, mass, 64 beams and
+  // the backend-computed surface grid (only id/ts stay live).
   if (bunker_id === 'bunker-1') {
-    return res.json({ ...latest, beams: BEAMS_UMB01, surface: SURFACE_UMB01 })
+    return res.json({ ...latest, ...LEVELS_UMB01, beams: BEAMS_UMB01, surface: SURFACE_UMB01 })
   }
   res.json({ ...latest, surface: null })
 })
@@ -428,7 +438,9 @@ app.get('/api/v1/bunkers/:bunker_id/buildup', (req, res) => {
     bunker_id,
     ts: latest.ts,
     threshold_m: BUILDUP_DEVIATION_THRESHOLD_M,
-    zones: computeBuildupZones(latest),
+    // bunker-1: same captured prod beams as /measurements/latest — otherwise the
+    // buildup marks come from a different (synthetic) frame than the beams on screen.
+    zones: computeBuildupZones(bunker_id === 'bunker-1' ? { beams: BEAMS_UMB01 } : latest),
   })
 })
 
