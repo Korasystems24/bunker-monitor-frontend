@@ -1,6 +1,6 @@
 // Поверхность руды из backend (поле surface в /measurements/latest) и геометрия бункера.
 // edge-agent, docs/plans/mbr-surface-rendering.md, шаг 8. Фикстуры — кадр прода 30.11.2026
-// (лучи GetVessel UMB01), поверхность посчитана backend (гауссовы веса, σ = 0.12 м), геометрия — как /geometry.
+// (лучи GetVessel UMB01), поверхность посчитана backend (треугольники + сглаживание σ = 0.12 м), геометрия — как /geometry.
 import { describe, it, expect } from 'vitest'
 import {
   beamEndPoint,
