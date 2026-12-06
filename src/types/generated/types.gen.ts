@@ -210,6 +210,101 @@ export type FatalErrorIn = {
 };
 
 /**
+ * GeometryAccepted
+ */
+export type GeometryAccepted = {
+    /**
+     * Changed
+     */
+    changed: boolean;
+};
+
+/**
+ * GeometryRequest
+ */
+export type GeometryRequest = {
+    /**
+     * Bunker Id
+     */
+    bunker_id: string;
+    /**
+     * Vessel Type
+     */
+    vessel_type: 'Rectangular';
+    dimensions: MbrDimensionsIn;
+    sensor: MbrSensorIn;
+    /**
+     * Beams
+     */
+    beams: [
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn,
+        MbrBeamIn
+    ];
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -356,6 +451,110 @@ export type LatestMeasurementOut = {
      * Beams
      */
     beams: Array<BeamReadingOut>;
+    surface?: SurfaceOut | null;
+};
+
+/**
+ * MbrBeamIn
+ */
+export type MbrBeamIn = {
+    /**
+     * Index
+     */
+    index: number;
+    /**
+     * Alfa
+     */
+    alfa: number;
+    /**
+     * Beta
+     */
+    beta: number;
+    /**
+     * Min Height
+     */
+    min_height: number;
+};
+
+/**
+ * MbrDimensionsIn
+ *
+ * Размеры сосуда в трёх сечениях: низ, середина, верх (метры).
+ */
+export type MbrDimensionsIn = {
+    /**
+     * Bottom Height
+     */
+    bottom_height: number;
+    /**
+     * Middle Height
+     */
+    middle_height: number;
+    /**
+     * Top Height
+     */
+    top_height: number;
+    /**
+     * Bottom X
+     */
+    bottom_x: number;
+    /**
+     * Bottom Y
+     */
+    bottom_y: number;
+    /**
+     * Middle X
+     */
+    middle_x: number;
+    /**
+     * Middle Y
+     */
+    middle_y: number;
+    /**
+     * Top X
+     */
+    top_x: number;
+    /**
+     * Top Y
+     */
+    top_y: number;
+};
+
+/**
+ * MbrPointIn
+ */
+export type MbrPointIn = {
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+};
+
+/**
+ * MbrSensorIn
+ */
+export type MbrSensorIn = {
+    /**
+     * Alfa
+     */
+    alfa: number;
+    /**
+     * Beta
+     */
+    beta: number;
+    /**
+     * Gamma
+     */
+    gamma: number;
+    srp: MbrPointIn;
 };
 
 /**
@@ -508,6 +707,42 @@ export type StatsOut = {
      * Series
      */
     series: Array<SeriesPointOut>;
+};
+
+/**
+ * SurfaceOut
+ *
+ * Сетка поверхности руды: z[j][i] — высота в узле (x[i], y[j]).
+ */
+export type SurfaceOut = {
+    /**
+     * Nx
+     */
+    nx: number;
+    /**
+     * Ny
+     */
+    ny: number;
+    /**
+     * X
+     */
+    x: Array<number>;
+    /**
+     * Y
+     */
+    y: Array<number>;
+    /**
+     * Z
+     */
+    z: Array<Array<number>>;
+    /**
+     * Min
+     */
+    min: number;
+    /**
+     * Max
+     */
+    max: number;
 };
 
 /**
@@ -836,6 +1071,37 @@ export type PostHealthApiV1HealthPostResponses = {
 };
 
 export type PostHealthApiV1HealthPostResponse = PostHealthApiV1HealthPostResponses[keyof PostHealthApiV1HealthPostResponses];
+
+export type PostGeometryApiV1GeometryPostData = {
+    body: GeometryRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/geometry';
+};
+
+export type PostGeometryApiV1GeometryPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostGeometryApiV1GeometryPostError = PostGeometryApiV1GeometryPostErrors[keyof PostGeometryApiV1GeometryPostErrors];
+
+export type PostGeometryApiV1GeometryPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: GeometryAccepted;
+};
+
+export type PostGeometryApiV1GeometryPostResponse = PostGeometryApiV1GeometryPostResponses[keyof PostGeometryApiV1GeometryPostResponses];
 
 export type ListBunkersApiV1BunkersGetData = {
     body?: never;

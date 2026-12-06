@@ -5,6 +5,12 @@
 const express = require('express')
 const cors = require('cors')
 
+// Prod-frame fixtures (30.11.2026): beams and surface for bunker-1 come from the
+// real UMB01 capture; its geometry is the /geometry payload reconstructed from MBR.
+const BEAMS_UMB01 = require('./fixtures/beams-umb01.json')
+const SURFACE_UMB01 = require('./fixtures/surface-umb01.json')
+const GEOMETRY_UMB01 = require('./fixtures/geometry-umb01.json')
+
 const app = express()
 const PORT = 3001
 
@@ -364,6 +370,7 @@ app.get('/api/v1/bunkers', (_req, res) => {
 })
 
 app.get('/api/v1/bunkers/:bunker_id/geometry', (req, res) => {
+  if (req.params.bunker_id === 'bunker-1') return res.json(GEOMETRY_UMB01)
   const geom = buildGeometry(req.params.bunker_id)
   res.json(geom)
 })
@@ -372,7 +379,13 @@ app.get('/api/v1/bunkers/:bunker_id/measurements/latest', (req, res) => {
   const { bunker_id } = req.params
   const list = history[bunker_id]
   if (!list || list.length === 0) return res.status(404).json({ error: 'No measurements' })
-  res.json(list[list.length - 1])
+  const latest = list[list.length - 1]
+  // bunker-1 mirrors the real UMB01 frame: live level fields, but the captured
+  // 64 beams and the backend-computed surface grid.
+  if (bunker_id === 'bunker-1') {
+    return res.json({ ...latest, beams: BEAMS_UMB01, surface: SURFACE_UMB01 })
+  }
+  res.json({ ...latest, surface: null })
 })
 
 app.get('/api/v1/bunkers/:bunker_id/measurements', (req, res) => {

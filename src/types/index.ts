@@ -18,6 +18,19 @@ export interface Beam {
   status: string
 }
 
+// Ore surface grid from the backend (`surface` in /measurements/latest).
+// z[j][i] is the height at node (x[i], y[j]); min/max are over all z values.
+// The frontend only renders this grid — it never interpolates beam readings itself.
+export interface OreSurfaceGrid {
+  nx: number
+  ny: number
+  x: number[]
+  y: number[]
+  z: number[][]
+  min: number
+  max: number
+}
+
 export interface Measurement {
   id: number
   ts: string // ISO-8601 UTC
@@ -27,6 +40,8 @@ export interface Measurement {
   mass: number | null
   volume: number | null
   beams: Beam[]
+  // null when the backend has no surface (no reliable beams or no MBR geometry).
+  surface: OreSurfaceGrid | null
 }
 
 // Paginated /measurements items intentionally omit beams in the real backend.
@@ -77,6 +92,11 @@ export interface BeamGeometryPoint {
   x: number
   y: number
   z: number
+  // Beam direction in the bunker's own axes (from MBR geometry only; absent for catalog).
+  dir_x?: number
+  dir_y?: number
+  dir_z?: number
+  min_height?: number
 }
 
 // Production vessel model (from the УЛМ-3D Configurator): a rectangular-footprint
@@ -119,6 +139,10 @@ export interface SensorPlacement {
   z: number
   tilt_x_deg: number
   tilt_y_deg: number
+  // Raw MBR sensor angles (present only when geometry comes from MBR).
+  alfa?: number
+  beta?: number
+  gamma?: number
 }
 
 export interface BunkerGeometry {
@@ -126,6 +150,8 @@ export interface BunkerGeometry {
   shape: BunkerShape
   sensor: SensorPlacement
   beams: BeamGeometryPoint[]
+  // 'mbr' — geometry reconstructed from the MBR config; 'catalog' — fallback catalog geometry.
+  source?: 'mbr' | 'catalog'
 }
 
 export interface EdgeNode {

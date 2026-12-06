@@ -11,6 +11,7 @@ import { OreSurface } from './OreSurface'
 import { BeamMarkers } from './BeamMarkers'
 import { SensorMarker } from './SensorMarker'
 import { HeightLegend } from '../../components/HeightLegend'
+import { SurfaceLegend } from '../../components/SurfaceLegend'
 import { Skeleton } from '../../components/Skeleton'
 
 interface Scene3DPanelProps {
@@ -34,6 +35,7 @@ export function Scene3DPanel({
 
   const shape = geometry?.shape ?? FALLBACK_BUNKER_SHAPE
   const sensor = geometry?.sensor ?? FALLBACK_SENSOR
+  const surface = measurement?.surface ?? null
 
   const heightRange = useMemo(
     () =>
@@ -76,9 +78,9 @@ export function Scene3DPanel({
 
             <BunkerShape shape={shape} />
             <OreSurface
-              beams={parsedBeams}
-              geometry={geometry}
-              showAllExceptDisabled={showAllExceptDisabled}
+              surface={surface}
+              shape={shape}
+              avgLevel={measurement?.avg_level ?? null}
             />
             <BeamMarkers
               beams={parsedBeams}
@@ -101,7 +103,11 @@ export function Scene3DPanel({
       </div>
 
       <div className="shrink-0 border-t border-surface-3 px-4 py-2">
-        <HeightLegend min={heightRange.min} max={heightRange.max} />
+        {surface ? (
+          <SurfaceLegend min={surface.min} max={surface.max} />
+        ) : (
+          <HeightLegend min={heightRange.min} max={heightRange.max} />
+        )}
       </div>
     </div>
   )

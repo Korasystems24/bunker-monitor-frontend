@@ -25,9 +25,9 @@
 
 - 3D-сцена (`react-three-fiber` + `@react-three/drei`): оболочка бункера из `/geometry` (или резервной формы), орбитальная камера, сетка-пол, оси, высотные метки-масштаб
   > Обновление: производственная модель сосуда сменилась с усечённого конуса (`truncated_cone`) на **`tiered_rect`** — прямоугольный в плане сосуд с тремя уровнями сечения (bottom/middle/top, независимые X и Y на каждом уровне) + общая высота сосуда + поворот вокруг OZ кратно 90°. Размеры всех уровней приходят с бэкенда через `/geometry.shape` (Конфигуратор) — фронт их не вычисляет и не хардкодит. По референсному вьюверу Конфигуратора видимая 3D-форма — ровно две части: простой прямоугольник постоянной ширины `bottom_x_m`×`bottom_y_m` от `bottom_height_m` до `middle_height_m`, и одна прямая трапеция выше него до `vessel_height_m`, расширяющаяся до `top_x_m`×`top_y_m`; `middle_x_m`/`middle_y_m`/`top_height_m` в саму стенку не участвуют (`BunkerShape`). См. `API.md` и открытый вопрос №5 в README
-- **Heatmap-поверхность руды**: интерполяция высот по 64-точечной радиальной сетке (`lib/interpolateSurface`) — недостоверные лучи не «тянут» поверхность, а заполняются по соседям (азимут + радиус), с фолбэком на среднее по достоверным при полном отказе оси
+- **Heatmap-поверхность руды**: сетку высот строит backend (поле `surface` в `/measurements/latest`, 18 × 18, IDW по концам годных лучей), фронт её только рисует (`lib/oreSurface`). Цвет — относительно min…max поверхности (синий → красный, 5 опорных цветов), легенда — 5 значений как в MBR. Нет `surface` — плоскость сечения на `avg_level` с подписью «поверхность недоступна»
 - Маркеры лучей в 3D с тем же статусным кодированием, что и в 2D (сфера = достоверен, каркасный октаэдр = недостоверен — форма, не только цвет), тултип по наведению/выбору
-  - Высота маркера/подписи недостоверного луча берётся из того же интерполированного грида, что и поверхность (`buildSurfaceGrid`), а не жёстко из `0` — иначе точка «проваливалась» на дно бункера, заметно ниже фактического уровня поверхности прямо над ней (исправлено)
+  - Метки годных лучей — в концах лучей на измеренной высоте (по направлению `dir_*` из `/geometry`); недостоверные — в точке луча на стенке/дне из `/geometry`
 - **Подписи имён лучей** (`A1`, `H4`...) всегда видны над каждым маркером в 3D — белым моноширинным шрифтом, крупнее при наведении/выборе луча
 - **Маркер датчика УЛМ-3D-64**: положение из `/geometry.sensor` (`x, y, z`) + визуализация наклона — пунктирная линия истинной вертикали и сплошная линия реального наклона датчика от неё. Только графический маркер, без текстовой подписи. Фолбэк-положение датчика (`FALLBACK_SENSOR` в `config/`) — когда `/geometry` недоступен
   > Обновление: `sensor.tilt_deg` (только величина, без азимута — см. бывший открытый вопрос №8) заменён на `sensor.tilt_x_deg`/`tilt_y_deg` — реальный Конфигуратор (вкладка «Levelmeters») отдаёт наклон уже разложенным по осям бункера, направление наклона теперь известно точно. Это показания двухосевого инклинометра: каждый угол — это наклон луча от истинной вертикали, если смотреть на его *проекцию* на одну вертикальную плоскость (X/высота или Y/высота), независимо от другого угла. Поэтому направление луча в `SensorMarker` восстанавливается напрямую через тангенсы обоих углов (`direction ∝ (tan(tilt_x), −1, tan(tilt_y))`), а не двумя последовательными поворотами Эйлера — последовательные повороты не воспроизводят те же самые углы проекции при их совместном применении (взаимно искажают друг друга и могут даже развернуть направление наклона по одной из осей на противоположное — так и было до исправления). `FALLBACK_SENSOR` и мок-сервер для `bunker-1` используют реальные параметры мониторного узла UMB01 (внецентренное крепление, чуть ниже крыши, ощутимый наклон ~42°)
@@ -198,7 +198,7 @@ src/
     formatters        formatLevel, formatVolume, formatMass, formatTimestamp
     parseMeasurement  parseBeam, parseMeasurement, summarizeBeamHealth
     geometryUtils     resolveBeamXY, maxBeamRadius (позиция луча из /geometry или фолбэк)
-    interpolateSurface buildSurfaceGrid, computeCenterHeight (heatmap-поверхность руды)
+    oreSurface        surfaceMesh, surfaceNorm, surfaceLegend, vesselRings, beamEndPoint (поверхность руды)
     buildupUtils      severityColorClasses, severityIcon, severityLabel, sortZonesBySeverity (презентация налипаний)
     alerts            computeAlerts, alertSeverityIcon, alertSeverityColorClasses
   types/          TypeScript-типы (Measurement, Beam, BunkerGeometry, Alert...)
@@ -233,7 +233,7 @@ npm run test:watch # Vitest в watch-режиме
 
 ## Тестирование
 
-- **Unit-тесты `lib/`** (P1): `parseStatus`, `isBeamReliable`, `parseBeamName`, `heightToColor`, форматтеры, CSV-экспорт, `dateUtils`, `geometryUtils`, `interpolateSurface`, `buildupUtils`, `alerts` (`computeAlerts`).
+- **Unit-тесты `lib/`** (P1): `parseStatus`, `isBeamReliable`, `parseBeamName`, `heightToColor`, форматтеры, CSV-экспорт, `dateUtils`, `geometryUtils`, `oreSurface`, `buildupUtils`, `alerts` (`computeAlerts`).
 - **Компонентные тесты** (P2): `BeamHealthBar`, `PeriodSummary`, `VesselPanel`, `StatusBar`, `HistoryPage` (bunkerId из маршрута, редирект на неизвестный бункер), `BuildupPanel`, `AlertsPanel`, `OverviewPage`, `useAlertToasts` (через `renderHook` + `vi.useFakeTimers`), стек `@testing-library/react` + `@testing-library/user-event` + `jest-dom`.
 - React Query хуки в тестах `HistoryPage`/`OverviewPage` мокируются напрямую (`vi.mock('../../api/hooks', ...)`), без `QueryClientProvider`; там, где нужен реальный роутинг (`HistoryPage`, `AlertsPanel`, `OverviewPage`) — оборачиваются в `MemoryRouter`.
 - **Итого: 169 тестов, все зелёные.** 3D-сцена (Canvas/WebGL) не покрыта компонентными тестами — jsdom не рендерит WebGL; проверена вручную в браузере (Playwright-скриншоты + проверка консоли).

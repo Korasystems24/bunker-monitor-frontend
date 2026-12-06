@@ -3,6 +3,7 @@ import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import type { BunkerShape as BunkerShapeInfo } from '../../types'
 import { maxShapeHorizontalExtent } from '../../lib/geometryUtils'
+import { vesselRings } from '../../lib/oreSurface'
 
 interface BunkerShapeProps {
   shape: BunkerShapeInfo
@@ -116,36 +117,19 @@ function buildTieredWireframeGeometry(rings: Ring[]): THREE.BufferGeometry {
 
 /**
  * Bunker envelope: the production "tiered_rect" vessel model from /geometry
- * (or the dev fallback shape) — per the reference Configurator viewer, the
- * visible 3D shape is exactly two parts stacked bottom-up:
- *   1. a plain rectangular section (no taper), from `bottom_height_m` to
- *      `middle_height_m`, at the constant `bottom_x_m` x `bottom_y_m` width;
- *   2. a single straight-sided trapezoid above it, from `middle_height_m` up
- *      to `vessel_height_m` (the vessel rim), widening from that same
- *      `bottom_x_m` x `bottom_y_m` (so the two parts join without a step) to
- *      `top_x_m` x `top_y_m` at the rim.
- * `middle_x_m`/`middle_y_m`/`top_height_m` are intentionally NOT used for
- * this wall shape (they're part of the /geometry contract for other
- * purposes, e.g. a volume/strapping table — not the wireframe envelope).
- * Rotated around the vertical axis by `rotation_deg` (always a multiple of
- * 90°, per the Configurator). Rendered as a translucent shell with edge
- * lines so the ore surface and beam markers remain visible inside — this is
- * a spatial reference, not a solid object.
+ * (or the dev fallback shape). The wall rings come from `vesselRings(shape)`:
+ * the three MBR cross-sections — bottom, middle and top, each with its own
+ * independent X/Y half-widths — plus a straight vertical run to
+ * `vessel_height_m` when it is above `top_height_m` (e.g. a mounting collar /
+ * headspace). Below the bottom and above the top the walls are vertical, which
+ * is exactly how the backend's `half_widths` treats them, so the ore surface
+ * never pokes through a wall. Rotated around the vertical axis by
+ * `rotation_deg` (always a multiple of 90°, per the Configurator). Rendered as
+ * a translucent shell with edge lines so the ore surface and beam markers
+ * remain visible inside — this is a spatial reference, not a solid object.
  */
 export function BunkerShape({ shape }: BunkerShapeProps) {
-  const { bottom_x_m, bottom_y_m, bottom_height_m, middle_height_m, top_x_m, top_y_m, vessel_height_m, rotation_deg } =
-    shape
-
-  const rings = useMemo<Ring[]>(
-    () => [
-      // Rectangular section: bottom width held constant up to middle_height_m.
-      { xHalf: bottom_x_m / 2, yHalf: bottom_y_m / 2, z: bottom_height_m },
-      { xHalf: bottom_x_m / 2, yHalf: bottom_y_m / 2, z: middle_height_m },
-      // Trapezoid section: widens from that same bottom width up to the rim.
-      { xHalf: top_x_m / 2, yHalf: top_y_m / 2, z: vessel_height_m },
-    ],
-    [bottom_x_m, bottom_y_m, bottom_height_m, middle_height_m, top_x_m, top_y_m, vessel_height_m],
-  )
+  const rings = useMemo<Ring[]>(() => vesselRings(shape), [shape])
 
   const geometry = useMemo(() => buildTieredShellGeometry(rings), [rings])
   const wireframeGeometry = useMemo(() => buildTieredWireframeGeometry(rings), [rings])
@@ -158,7 +142,7 @@ export function BunkerShape({ shape }: BunkerShapeProps) {
     [geometry, wireframeGeometry],
   )
 
-  const rotationRad = THREE.MathUtils.degToRad(rotation_deg ?? 0)
+  const rotationRad = THREE.MathUtils.degToRad(shape.rotation_deg ?? 0)
   const maxExtent = maxShapeHorizontalExtent(shape)
 
   return (
@@ -178,7 +162,7 @@ export function BunkerShape({ shape }: BunkerShapeProps) {
         </lineSegments>
       </group>
       <axesHelper args={[maxExtent * 0.3]} />
-      <ScaleTicks heightM={vessel_height_m} radiusM={maxExtent / 2} />
+      <ScaleTicks heightM={shape.vessel_height_m} radiusM={maxExtent / 2} />
     </group>
   )
 }

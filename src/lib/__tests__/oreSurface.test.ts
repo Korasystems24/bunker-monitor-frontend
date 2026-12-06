@@ -1,0 +1,198 @@
+// Поверхность руды из backend (поле surface в /measurements/latest) и геометрия MBR.
+// edge-agent, docs/plans/mbr-surface-rendering.md, шаг 8. Фикстуры — кадр прода 30.11.2026
+// (лучи GetVessel UMB01), поверхность посчитана backend (IDW, p = 3), геометрия — как /geometry.
+import { describe, it, expect } from 'vitest'
+import {
+  beamEndPoint,
+  FLAT_SURFACE_M,
+  halfWidthsAt,
+  surfaceLegend,
+  surfaceMesh,
+  surfaceNorm,
+  vesselRings,
+} from '../oreSurface'
+import type { BunkerGeometry, BunkerShape, OreSurfaceGrid } from '../../types'
+import surfaceFixture from './fixtures/surface-umb01.json'
+import geometryFixture from './fixtures/geometry-umb01.json'
+
+const surface = surfaceFixture as OreSurfaceGrid
+const geometry = geometryFixture as BunkerGeometry
+
+const UMB01_SHAPE: BunkerShape = geometry.shape
+
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('value expected')
+  return value
+}
+
+function beamOf(name: string) {
+  return must(geometry.beams.find((b) => b.beam_name === name))
+}
+
+const tiny: OreSurfaceGrid = {
+  nx: 3,
+  ny: 2,
+  x: [-1, 0, 1],
+  y: [-0.5, 0.5],
+  z: [
+    [1.0, 1.1, 1.2],
+    [2.0, 2.1, 2.2],
+  ],
+  min: 1.0,
+  max: 2.2,
+}
+
+describe('surfaceMesh', () => {
+  it('one vertex per node, three.js order [x, height, y], vertex k = j·nx + i', () => {
+    const mesh = surfaceMesh(tiny)
+
+    expect(mesh.positions).toHaveLength(3 * 2 * 3)
+    // узел (i=2, j=1): x = 1, y = 0.5, z = 2.2
+    const k = 1 * 3 + 2
+    expect(mesh.positions[k * 3]).toBeCloseTo(1)
+    expect(mesh.positions[k * 3 + 1]).toBeCloseTo(2.2)
+    expect(mesh.positions[k * 3 + 2]).toBeCloseTo(0.5)
+    expect(Array.from(mesh.heights)).toEqual([1.0, 1.1, 1.2, 2.0, 2.1, 2.2])
+  })
+
+  it('two triangles per grid cell, indices in range, every node used', () => {
+    const mesh = surfaceMesh(tiny)
+
+    expect(mesh.indices).toHaveLength(2 * (3 - 1) * (2 - 1) * 3)
+    expect(Math.max(...mesh.indices)).toBe(5)
+    expect(new Set(mesh.indices).size).toBe(6)
+  })
+
+  it('prod surface: 18 × 18 nodes, 578 triangles', () => {
+    const mesh = surfaceMesh(surface)
+
+    expect(mesh.positions).toHaveLength(18 * 18 * 3)
+    expect(mesh.indices).toHaveLength(2 * 17 * 17 * 3)
+    expect(mesh.positions.every((v) => Number.isFinite(v))).toBe(true)
+  })
+})
+
+describe('surfaceNorm', () => {
+  it('min → 0, max → 1, linear between', () => {
+    expect(surfaceNorm(1.0, 1.0, 2.0)).toBe(0)
+    expect(surfaceNorm(2.0, 1.0, 2.0)).toBe(1)
+    expect(surfaceNorm(1.25, 1.0, 2.0)).toBeCloseTo(0.25)
+  })
+
+  it('clamped to 0…1', () => {
+    expect(surfaceNorm(0.5, 1.0, 2.0)).toBe(0)
+    expect(surfaceNorm(3.0, 1.0, 2.0)).toBe(1)
+  })
+
+  it(`range ≤ ${FLAT_SURFACE_M} m — one colour (0.5)`, () => {
+    expect(FLAT_SURFACE_M).toBe(0.01)
+    expect(surfaceNorm(1.5, 1.5, 1.5)).toBe(0.5)
+    expect(surfaceNorm(1.505, 1.5, 1.51)).toBe(0.5)
+  })
+})
+
+describe('surfaceLegend', () => {
+  it('5 values from max to min with step (max − min) / 4, as in MBR', () => {
+    const values = surfaceLegend(1.0, 2.0)
+
+    expect(values).toHaveLength(5)
+    ;[2.0, 1.75, 1.5, 1.25, 1.0].forEach((v, i) => expect(values[i]).toBeCloseTo(v))
+  })
+
+  it('flat surface — a single value', () => {
+    expect(surfaceLegend(1.5, 1.505)).toHaveLength(1)
+    expect(surfaceLegend(1.5, 1.505)[0]).toBeCloseTo(1.5025)
+  })
+})
+
+describe('halfWidthsAt (sections as in MBR: linear bottom → middle → top, vertical above)', () => {
+  it.each([
+    [0.0, 0.9, 1.2],
+    [-0.5, 0.9, 1.2],
+    [0.7, 1.05, 1.2],
+    [1.4, 1.2, 1.2],
+    [1.7, 1.4, 1.4],
+    [2.0, 1.6, 1.6],
+    [3.4, 1.6, 1.6],
+  ])('z = %f → (%f, %f)', (z, hx, hy) => {
+    const [x, y] = halfWidthsAt(UMB01_SHAPE, z)
+    expect(x).toBeCloseTo(hx)
+    expect(y).toBeCloseTo(hy)
+  })
+})
+
+describe('vesselRings (bunker shell)', () => {
+  it('bottom, middle, top section, then vertical wall to vessel height', () => {
+    const rings = vesselRings(UMB01_SHAPE)
+
+    expect(rings).toHaveLength(4)
+    const expected = [
+      [0.9, 1.2, 0.0],
+      [1.2, 1.2, 1.4],
+      [1.6, 1.6, 2.0],
+      [1.6, 1.6, 3.4],
+    ]
+    rings.forEach((ring, i) => {
+      expect(ring.xHalf).toBeCloseTo(expected[i][0])
+      expect(ring.yHalf).toBeCloseTo(expected[i][1])
+      expect(ring.z).toBeCloseTo(expected[i][2])
+    })
+  })
+
+  it('no vertical ring when the vessel ends at the top section', () => {
+    const rings = vesselRings({ ...UMB01_SHAPE, vessel_height_m: 2.0 })
+
+    expect(rings).toHaveLength(3)
+    expect(rings[2].z).toBeCloseTo(2.0)
+  })
+
+  it('every surface node lies inside the shell (not below the wall)', () => {
+    surface.y.forEach((y, j) =>
+      surface.x.forEach((x, i) => {
+        const [hx, hy] = halfWidthsAt(UMB01_SHAPE, surface.z[j][i])
+        expect(Math.abs(x)).toBeLessThanOrEqual(hx + 1e-3)
+        expect(Math.abs(y)).toBeLessThanOrEqual(hy + 1e-3)
+      }),
+    )
+  })
+})
+
+describe('beamEndPoint (point on the beam at the measured height: SRP + d·(h − SRP.z)/d.z)', () => {
+  it('D4 at 1.599 m: on the beam line, at that height, inside the bunker', () => {
+    const p = must(beamEndPoint(geometry, 'D4', 1.599))
+    const d4 = beamOf('D4')
+
+    expect(p.z).toBeCloseTo(1.599)
+    const t = (p.z - geometry.sensor.z) / must(d4.dir_z)
+    expect(p.x).toBeCloseTo(geometry.sensor.x + must(d4.dir_x) * t, 6)
+    expect(p.y).toBeCloseTo(geometry.sensor.y + must(d4.dir_y) * t, 6)
+    const [hx, hy] = halfWidthsAt(UMB01_SHAPE, p.z)
+    expect(Math.abs(p.x)).toBeLessThanOrEqual(hx)
+    expect(Math.abs(p.y)).toBeLessThanOrEqual(hy)
+  })
+
+  it('at the wall point height the end point is the wall point from /geometry', () => {
+    const d4 = beamOf('D4')
+
+    const p = must(beamEndPoint(geometry, 'D4', d4.z))
+
+    expect(p.x).toBeCloseTo(d4.x, 3)
+    expect(p.y).toBeCloseTo(d4.y, 3)
+  })
+
+  it('null without direction (catalog geometry) or for an unknown beam', () => {
+    const catalog: BunkerGeometry = {
+      ...geometry,
+      source: 'catalog',
+      beams: geometry.beams.map((b) => ({
+        ...b,
+        dir_x: undefined,
+        dir_y: undefined,
+        dir_z: undefined,
+      })),
+    }
+
+    expect(beamEndPoint(catalog, 'D4', 1.5)).toBeNull()
+    expect(beamEndPoint(geometry, 'Z9', 1.5)).toBeNull()
+  })
+})

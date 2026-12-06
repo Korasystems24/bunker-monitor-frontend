@@ -5,7 +5,7 @@ import type { BunkerGeometry, ParsedBeam } from '../../types'
 import { BEAM_AXES, BEAM_POSITIONS, FALLBACK_BUNKER_SHAPE } from '../../config'
 import { resolveBeamXY, maxBeamRadius, maxShapeHorizontalExtent } from '../../lib/geometryUtils'
 import { heightToColor, computeHeightRange } from '../../lib/colorScale'
-import { buildSurfaceGrid } from '../../lib/interpolateSurface'
+import { beamEndPoint } from '../../lib/oreSurface'
 import { BeamTooltip } from '../dashboard/BeamTooltip'
 import { hasDisplayHeight, isBeamDisabled } from '../../lib/parseMeasurement'
 
@@ -55,30 +55,40 @@ export function BeamMarkers({
     ? maxBeamRadius(geometry)
     : maxShapeHorizontalExtent(FALLBACK_BUNKER_SHAPE) / 2
 
-  // Same interpolated grid the ore surface itself is built from — so an
-  // unreliable beam's marker/label sits on the surface right beneath it
-  // instead of dropping to the bunker floor (height=0 doesn't mean "no ore").
-  const grid = useMemo(
-    () => buildSurfaceGrid(beams, { showAllExceptDisabled }),
-    [beams, showAllExceptDisabled],
-  )
-
   const markers = useMemo(
     () =>
-      BEAM_AXES.flatMap((axis, a) =>
-        BEAM_POSITIONS.flatMap((position, p) => {
+      BEAM_AXES.flatMap((axis) =>
+        BEAM_POSITIONS.flatMap((position) => {
           const beamName = `${axis}${position}`
           const beam = beamMap.get(beamName)
           if (showAllExceptDisabled && beam && isBeamDisabled(beam)) return []
-          const { x, y } = resolveBeamXY(axis, position, geometry, fallbackMaxRadius)
-          const worldHeight =
-            beam && hasDisplayHeight(beam, showAllExceptDisabled)
-              ? beam.height
-              : grid[a][p].height
+
+          const endPoint =
+            beam && geometry && hasDisplayHeight(beam, showAllExceptDisabled)
+              ? beamEndPoint(geometry, beamName, beam.height)
+              : null
+
+          const { x, y } = endPoint
+            ? { x: endPoint.x, y: endPoint.y }
+            : resolveBeamXY(axis, position, geometry, fallbackMaxRadius)
+
+          let worldHeight: number
+          if (beam && hasDisplayHeight(beam, showAllExceptDisabled)) {
+            // Displayed beams sit on the real beam line at the measured height.
+            worldHeight = endPoint ? endPoint.z : beam.height
+          } else {
+            // Non-displayed beams have no measured height — use the wall/floor point
+            // from /geometry, or 0 when there is no geometry at all.
+            const geomBeam = geometry?.beams.find(
+              (b) => b.axis === axis && b.position === position,
+            )
+            worldHeight = geomBeam ? geomBeam.z : 0
+          }
+
           return [{ beamName, beam, x, y, worldHeight }]
         }),
       ),
-    [beamMap, geometry, fallbackMaxRadius, grid, showAllExceptDisabled],
+    [beamMap, geometry, fallbackMaxRadius, showAllExceptDisabled],
   )
 
   const displayBeamName = hoveredBeam ?? selectedBeam
