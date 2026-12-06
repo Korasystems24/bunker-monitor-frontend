@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
 import type { BunkerShape, OreSurfaceGrid } from '../../types'
-import { halfWidthsAt, surfaceMesh, surfaceNorm } from '../../lib/oreSurface'
+import { halfWidthsAt, surfaceMesh, surfaceNorm, surfaceColorRange } from '../../lib/oreSurface'
 import { heightToColor } from '../../lib/colorScale'
 
 interface OreSurfaceProps {
@@ -34,11 +34,10 @@ export function OreSurface({ surface, shape, avgLevel }: OreSurfaceProps) {
     previousGeometryRef.current?.dispose()
 
     const mesh = surfaceMesh(surface, shape)
+    const range = surfaceColorRange(surface)
     const colors = new Float32Array(mesh.heights.length * 3)
     for (let k = 0; k < mesh.heights.length; k++) {
-      const [r, g, b] = hslToRgb(
-        heightToColor(surfaceNorm(mesh.heights[k], surface.min, surface.max)),
-      )
+      const [r, g, b] = hslToRgb(heightToColor(surfaceNorm(mesh.heights[k], range.min, range.max)))
       colors[k * 3] = r
       colors[k * 3 + 1] = g
       colors[k * 3 + 2] = b

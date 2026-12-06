@@ -12,6 +12,7 @@ import { BeamMarkers } from './BeamMarkers'
 import { SensorMarker } from './SensorMarker'
 import { HeightLegend } from '../../components/HeightLegend'
 import { SurfaceLegend } from '../../components/SurfaceLegend'
+import { surfaceColorRange } from '../../lib/oreSurface'
 import { Skeleton } from '../../components/Skeleton'
 
 interface Scene3DPanelProps {
@@ -36,6 +37,8 @@ export function Scene3DPanel({
   const shape = geometry?.shape ?? FALLBACK_BUNKER_SHAPE
   const sensor = geometry?.sensor ?? FALLBACK_SENSOR
   const surface = measurement?.surface ?? null
+  // Шкала цвета — 5…95-й перцентили узлов (как легенда MBR), одна для поверхности, меток и легенды.
+  const colorRange = useMemo(() => (surface ? surfaceColorRange(surface) : null), [surface])
 
   const heightRange = useMemo(
     () =>
@@ -84,7 +87,7 @@ export function Scene3DPanel({
             <BeamMarkers
               beams={parsedBeams}
               geometry={geometry}
-              colorRange={surface ? { min: surface.min, max: surface.max } : null}
+              colorRange={colorRange}
               selectedBeam={selectedBeam}
               onSelectBeam={onSelectBeam}
               showAllExceptDisabled={showAllExceptDisabled}
@@ -103,8 +106,8 @@ export function Scene3DPanel({
       </div>
 
       <div className="shrink-0 border-t border-surface-3 px-4 py-2">
-        {surface ? (
-          <SurfaceLegend min={surface.min} max={surface.max} />
+        {colorRange ? (
+          <SurfaceLegend min={colorRange.min} max={colorRange.max} />
         ) : (
           <HeightLegend min={heightRange.min} max={heightRange.max} />
         )}

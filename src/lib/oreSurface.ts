@@ -194,3 +194,20 @@ export function floorHeightAt(shape: BunkerShape, x: number, y: number): number 
   }
   return high
 }
+
+/** Перцентили узлов поверхности, задающие шкалу цвета (крайние узлы не растягивают её). */
+export const COLOR_RANGE_PERCENTILES = [0.05, 0.95] as const
+
+/**
+ * Диапазон шкалы цвета поверхности: 5-й и 95-й перцентили высот узлов (по порядку,
+ * индекс ⌊p·(n − 1)⌋). Узлы ниже/выше получают крайний цвет. Так легенда ближе к MBR:
+ * на кадре прода 06.12 у MBR 2.34…2.55 м при min/max 2.05/2.72, у нас перцентили —
+ * 2.31…2.54 (edge-agent, context/3d/fixtures/wcf-prod-2026-12-06-compare/).
+ */
+export function surfaceColorRange(s: OreSurfaceGrid): { min: number; max: number } {
+  const heights = s.z.flat().sort((a, b) => a - b)
+  if (heights.length === 0) return { min: s.min, max: s.max }
+  const at = (p: number): number => heights[Math.floor(p * (heights.length - 1))]
+  const [low, high] = COLOR_RANGE_PERCENTILES
+  return { min: at(low), max: at(high) }
+}

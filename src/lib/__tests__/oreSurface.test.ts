@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest'
 import {
   beamEndPoint,
   FLAT_SURFACE_M,
+  surfaceColorRange,
   floorHeightAt,
   ON_WALL_M,
   halfWidthsAt,
@@ -240,5 +241,45 @@ describe('surfaceMesh with shape: cells lying on the wall are not drawn', () => 
     }
 
     expect(surfaceMesh(flat, UMB01_SHAPE).indices).toHaveLength(2 * 17 * 17 * 3)
+  })
+})
+
+describe('surfaceColorRange (5th…95th percentile of nodes, as the MBR legend)', () => {
+  it('cuts the extreme nodes: 0…100 in 101 nodes → 5…95', () => {
+    const values = Array.from({ length: 101 }, (_, k) => k)
+    const grid: OreSurfaceGrid = {
+      nx: 101,
+      ny: 1,
+      x: values,
+      y: [0],
+      z: [values],
+      min: 0,
+      max: 100,
+    }
+
+    expect(surfaceColorRange(grid)).toEqual({ min: 5, max: 95 })
+  })
+
+  it('stays within min…max of the surface and min ≤ max', () => {
+    const range = surfaceColorRange(surface)
+
+    expect(range.min).toBeGreaterThanOrEqual(surface.min)
+    expect(range.max).toBeLessThanOrEqual(surface.max)
+    expect(range.min).toBeLessThanOrEqual(range.max)
+    expect(range.max - range.min).toBeLessThan(surface.max - surface.min)
+  })
+
+  it('flat surface — its own height', () => {
+    const flat: OreSurfaceGrid = {
+      ...tiny,
+      z: [
+        [1.5, 1.5, 1.5],
+        [1.5, 1.5, 1.5],
+      ],
+      min: 1.5,
+      max: 1.5,
+    }
+
+    expect(surfaceColorRange(flat)).toEqual({ min: 1.5, max: 1.5 })
   })
 })
