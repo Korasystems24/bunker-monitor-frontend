@@ -3,11 +3,9 @@ import { POLL_INTERVAL_MS } from '../config'
 import { bunkersApi } from './bunkers'
 import type { BunkerInfo, MeasurementSummary } from '../types'
 
-export const queryKeys = {
+const queryKeys = {
   bunkers: () => ['bunkers'] as const,
   latestMeasurement: (bunkerId: string) => ['bunkers', bunkerId, 'latest'] as const,
-  measurements: (bunkerId: string, params: object) =>
-    ['bunkers', bunkerId, 'measurements', params] as const,
   stats: (bunkerId: string, period: string) => ['bunkers', bunkerId, 'stats', period] as const,
   geometry: (bunkerId: string) => ['bunkers', bunkerId, 'geometry'] as const,
   health: () => ['health'] as const,
@@ -27,17 +25,6 @@ export function useLatestMeasurement(bunkerId: string) {
     queryKey: queryKeys.latestMeasurement(bunkerId),
     queryFn: () => bunkersApi.getLatestMeasurement(bunkerId),
     refetchInterval: POLL_INTERVAL_MS,
-    enabled: Boolean(bunkerId),
-  })
-}
-
-export function useMeasurements(
-  bunkerId: string,
-  params: { from?: string; to?: string; limit?: number; offset?: number },
-) {
-  return useQuery({
-    queryKey: queryKeys.measurements(bunkerId, params),
-    queryFn: () => bunkersApi.getMeasurements(bunkerId, params),
     enabled: Boolean(bunkerId),
   })
 }

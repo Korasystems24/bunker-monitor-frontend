@@ -65,5 +65,3 @@ export function computeHeightRange(heights: number[]): { min: number; max: numbe
   if (max === min) return { min: min - 0.5, max: max + 0.5 }
   return { min, max }
 }
-
-export const LEGEND_STOPS = COLOR_STOPS

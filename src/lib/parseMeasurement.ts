@@ -44,7 +44,7 @@ export function parseMeasurement(m: Measurement): Measurement & { parsedBeams: P
   return { ...m, parsedBeams: m.beams.map(parseBeam) }
 }
 
-export interface BeamHealthSummary {
+interface BeamHealthSummary {
   total: number
   valid: number
   degraded: number
