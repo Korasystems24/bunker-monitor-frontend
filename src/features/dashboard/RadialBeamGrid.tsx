@@ -258,6 +258,8 @@ export function RadialBeamGrid({
                     />
                   )}
 
+                  {/* Wall beams have no fill, so only their outline would catch the pointer;
+                      take events across the whole dot instead. */}
                   <circle
                     cx={x}
                     cy={y}
@@ -276,6 +278,7 @@ export function RadialBeamGrid({
                         : 1
                     }
                     className="cursor-pointer transition-all duration-100"
+                    pointerEvents={onWall ? 'all' : undefined}
                     onMouseMove={(e) => handleMouseMove(e, beamName)}
                     onMouseLeave={() => setHoveredBeam(null)}
                     onClick={() => onSelectBeam(isSelected ? null : beamName)}

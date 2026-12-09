@@ -85,7 +85,7 @@ describe('BeamTablePanel', () => {
       />,
     )
 
-    await user.click(screen.getByRole('checkbox', { name: 'Все лучи, кроме отключённых' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Показать недостоверные лучи' }))
     expect(onChange).toHaveBeenCalledWith(true)
   })
 })

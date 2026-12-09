@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import * as THREE from 'three'
 import { Html } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { BunkerGeometry, ParsedBeam } from '../../types'
@@ -22,21 +23,35 @@ interface BeamMarkersProps {
 const MARKER_RADIUS = 0.04
 const UNRELIABLE_COLOR = '#64748b'
 const WALL_COLOR = '#eab308'
+/** Reliable beams get a bigger ball — they must be visible against the surface they sit on. */
+const SOLID_MARKER_RADIUS = MARKER_RADIUS * 1.15
+/** Inverted-hull outline: a slightly larger back-side sphere shows only a soft halo around the ball. */
+const SOLID_OUTLINE_SCALE = 1.2
+/**
+ * Marker sizes are tuned in metres for the reference vessel's top width; wider vessels scale
+ * their markers up so the balls stay equally readable on screen.
+ */
+const MARKER_REFERENCE_EXTENT_M = 3.2
+/** Light translucent halo: separates the ball from the surface below without a hard rim. */
+const SOLID_OUTLINE_COLOR = '#f8fafc'
+const SELECTED_COLOR = '#60a5fa'
 
 /**
  * One marker per beam, positioned at its real (or fallback) x/y and at its
  * measured height. Reliable beams — the ones the ore surface is built from —
  * render as solid spheres coloured on the surface's own scale (so a marker
- * matches the surface under it) and are always labelled. All other beams are
- * small grey translucent wireframe octahedra with no height colour — a distinct
- * shape, not just a dimmer colour, per the colourblind-accessibility rule — and
- * are labelled only on hover/selection. With showAllExceptDisabled, unreliable
- * beams with a positive height sit at that height and Disabled beams are
- * omitted. A beam stopped at the wall sits at its hit point (from /geometry):
- * with showAllExceptDisabled it renders as a yellow wireframe cube, otherwise
- * it looks like any other unreliable beam — a grey wireframe octahedron.
- * Click selects a beam (synced with the 2D grid); hover/selection shows the
- * shared tooltip.
+ * matches the surface under it), wrapped in a light translucent inverted-hull halo so
+ * they stand out from the surface below, and are always labelled. All other beams are
+ * small grey translucent wireframe octahedra with
+ * no height colour —
+ * a distinct shape, not just a dimmer colour, per the colourblind-accessibility
+ * rule — and are labelled only on hover/selection. With showAllExceptDisabled,
+ * unreliable beams with a positive height sit at that height and Disabled beams
+ * are omitted. A beam stopped at the wall sits at its hit point (from
+ * /geometry): with showAllExceptDisabled it renders as a yellow wireframe cube,
+ * otherwise it looks like any other unreliable beam — a grey wireframe
+ * octahedron. Click selects a beam (synced with the 2D grid); hover/selection
+ * shows the shared tooltip.
  */
 export function BeamMarkers({
   beams,
@@ -67,6 +82,13 @@ export function BeamMarkers({
   const fallbackMaxRadius = geometry
     ? maxBeamRadius(geometry)
     : maxShapeHorizontalExtent(FALLBACK_BUNKER_SHAPE) / 2
+
+  // Vessels much wider than the reference get proportionally bigger markers, otherwise the
+  // same metre-sized ball looks tiny on screen. Never shrink below the tuned size.
+  const markerScale = Math.max(
+    1,
+    maxShapeHorizontalExtent(geometry?.shape ?? FALLBACK_BUNKER_SHAPE) / MARKER_REFERENCE_EXTENT_M,
+  )
 
   const markers = useMemo(
     () =>
@@ -124,58 +146,91 @@ export function BeamMarkers({
             : UNRELIABLE_COLOR
 
         return (
-          <mesh
-            key={beamName}
-            position={[x, worldHeight, y]}
-            scale={isSelected ? 1.7 : 1}
-            onClick={(e: ThreeEvent<MouseEvent>) => {
-              e.stopPropagation()
-              onSelectBeam(isSelected ? null : beamName)
-            }}
-            onPointerOver={(e: ThreeEvent<PointerEvent>) => {
-              e.stopPropagation()
-              setHoveredBeam(beamName)
-            }}
-            onPointerOut={() => setHoveredBeam((h) => (h === beamName ? null : h))}
-          >
-            {wallMarker ? (
-              // Beam stopped at the wall, "all beams" mode — a distinct wireframe cube
-              <boxGeometry args={[MARKER_RADIUS * 2, MARKER_RADIUS * 2, MARKER_RADIUS * 2]} />
-            ) : solid ? (
-              <sphereGeometry args={[MARKER_RADIUS, 12, 12]} />
-            ) : (
-              <octahedronGeometry args={[MARKER_RADIUS * 1.3, 0]} />
+          <group key={beamName} position={[x, worldHeight, y]} scale={isSelected ? 1.7 : 1}>
+            {solid && (
+              // Inverted-hull halo: a back-side sphere, so only a soft rim shows around the ball
+              // and the marker stays visible whatever colour the surface under it is.
+              <mesh raycast={() => null} renderOrder={10}>
+                <sphereGeometry
+                  args={[SOLID_MARKER_RADIUS * SOLID_OUTLINE_SCALE * markerScale, 12, 12]}
+                />
+                <meshBasicMaterial
+                  color={isSelected ? SELECTED_COLOR : SOLID_OUTLINE_COLOR}
+                  side={THREE.BackSide}
+                  transparent
+                  opacity={isSelected ? 0.9 : 0.45}
+                  depthTest={false}
+                />
+              </mesh>
             )}
-            <meshStandardMaterial
-              color={color}
-              wireframe={!solid}
-              transparent={!solid}
-              opacity={solid ? 1 : wallMarker ? 0.9 : 0.45}
-              emissive={isSelected ? '#60a5fa' : '#000000'}
-              emissiveIntensity={isSelected ? 0.6 : 0}
-            />
-          </mesh>
+            <mesh
+              renderOrder={solid ? 11 : 0}
+              onClick={(e: ThreeEvent<MouseEvent>) => {
+                e.stopPropagation()
+                onSelectBeam(isSelected ? null : beamName)
+              }}
+              onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+                e.stopPropagation()
+                setHoveredBeam(beamName)
+              }}
+              onPointerOut={() => setHoveredBeam((h) => (h === beamName ? null : h))}
+            >
+              {wallMarker ? (
+                // Beam stopped at the wall, "all beams" mode — a distinct wireframe cube
+                <boxGeometry
+                  args={[
+                    MARKER_RADIUS * 2 * markerScale,
+                    MARKER_RADIUS * 2 * markerScale,
+                    MARKER_RADIUS * 2 * markerScale,
+                  ]}
+                />
+              ) : solid ? (
+                <sphereGeometry args={[SOLID_MARKER_RADIUS * markerScale, 12, 12]} />
+              ) : (
+                <octahedronGeometry args={[MARKER_RADIUS * 1.3 * markerScale, 0]} />
+              )}
+              <meshStandardMaterial
+                color={color}
+                wireframe={!solid}
+                transparent={!solid}
+                opacity={solid ? 1 : wallMarker ? 0.9 : 0.45}
+                emissive={isSelected ? SELECTED_COLOR : solid ? color : '#000000'}
+                emissiveIntensity={isSelected ? 0.6 : solid ? 0.25 : 0}
+                depthTest={!solid}
+              />
+            </mesh>
+          </group>
         )
       })}
 
       {/* Beam name tags: always for reliable beams (the surface's own points); for the rest
-          only on hover/selection — dozens of tags of unreliable beams pile up */}
+          only on hover/selection — dozens of tags of unreliable beams pile up. The beam whose
+          card is open shows its name in the card itself, so its tag is skipped. */}
       {markers.map(({ beamName, beam, x, y, worldHeight }) => {
+        if (beamName === displayBeamName) return null
         const isHighlighted = beamName === selectedBeam || beamName === hoveredBeam
         const reliable = Boolean(beam && hasDisplayHeight(beam, false))
         if (!reliable && !isHighlighted) return null
+        // Reliable labels clear the outline's top; others keep the old gap above the marker.
+        const labelOffset = reliable
+          ? (SOLID_MARKER_RADIUS * SOLID_OUTLINE_SCALE + MARKER_RADIUS * 1.5) * markerScale
+          : MARKER_RADIUS * 2.5 * markerScale
         return (
           <Html
             key={`label-${beamName}`}
-            position={[x, worldHeight + MARKER_RADIUS * 2.5, y]}
+            position={[x, worldHeight + labelOffset, y]}
             style={{ pointerEvents: 'none' }}
+            zIndexRange={[100, 0]}
             center
           >
             <span
-              className={`whitespace-nowrap font-mono text-[14px] text-white ${
-                isHighlighted ? 'font-semibold' : ''
-              }`}
-              style={{ textShadow: '0 1px 2px rgba(0,0,0,0.9)' }}
+              className={`whitespace-nowrap font-mono ${isHighlighted ? 'font-semibold' : ''}`}
+              style={{
+                color: '#e2e8f0',
+                fontSize: 13,
+                textShadow:
+                  '0 0 2px rgba(15,23,42,0.95), 0 0 4px rgba(15,23,42,0.8), 0 1px 2px rgba(0,0,0,0.9)',
+              }}
             >
               {beamName}
             </span>
@@ -187,10 +242,11 @@ export function BeamMarkers({
         <Html
           position={[
             displayMarker.x,
-            displayMarker.worldHeight + MARKER_RADIUS * 6,
+            displayMarker.worldHeight + MARKER_RADIUS * 6 * markerScale,
             displayMarker.y,
           ]}
           style={{ pointerEvents: 'none' }}
+          zIndexRange={[1000, 900]}
           center
         >
           <BeamTooltip
