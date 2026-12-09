@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
-import type { BunkerShape, OreSurfaceGrid } from '../../types'
-import { halfWidthsAt, surfaceMesh, surfaceNorm, surfaceColorRange } from '../../lib/oreSurface'
+import type { BunkerShape, OreSurfaceGrid, PolarSurfaceGrid } from '../../types'
+import {
+  halfWidthsAt,
+  sectionRadiusAt,
+  surfaceMesh,
+  surfaceNorm,
+  surfaceColorRange,
+} from '../../lib/oreSurface'
 import { heightToColor } from '../../lib/colorScale'
 
 interface OreSurfaceProps {
-  surface: OreSurfaceGrid | null
+  surface: OreSurfaceGrid | PolarSurfaceGrid | null
   shape: BunkerShape
   avgLevel: number | null
 }
@@ -23,8 +29,9 @@ function hslToRgb(hsl: string): [number, number, number] {
  * /measurements/latest) — the frontend only renders it, no interpolation here.
  * Vertex colour is the height normalised to the surface's own min…max.
  *
- * Without a surface, a flat cross-section rectangle at `avgLevel` (the average
- * ore level) is shown with a "surface unavailable" label; with neither, nothing.
+ * Without a surface, a flat cross-section at `avgLevel` (the average ore level)
+ * is shown — a rectangle for a rectangular vessel, a circle for a round one —
+ * with a "surface unavailable" label; with neither, nothing.
  */
 export function OreSurface({ surface, shape, avgLevel }: OreSurfaceProps) {
   const previousGeometryRef = useRef<THREE.BufferGeometry | null>(null)
@@ -72,11 +79,15 @@ export function OreSurface({ surface, shape, avgLevel }: OreSurfaceProps) {
   }
 
   if (avgLevel !== null) {
-    const [hx, hy] = halfWidthsAt(shape, avgLevel)
+    const [hx, hy] = shape.type === 'tiered_round' ? [0, 0] : halfWidthsAt(shape, avgLevel)
     return (
       <group>
         <mesh position={[0, avgLevel, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[hx * 2, hy * 2]} />
+          {shape.type === 'tiered_round' ? (
+            <circleGeometry args={[sectionRadiusAt(shape, avgLevel), 64]} />
+          ) : (
+            <planeGeometry args={[hx * 2, hy * 2]} />
+          )}
           <meshStandardMaterial
             color="#64748b"
             transparent

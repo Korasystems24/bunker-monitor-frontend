@@ -37,11 +37,14 @@ export function maxBeamRadius(geometry: BunkerGeometry | undefined): number {
 
 /**
  * Largest full-width dimension across the tank's three cross-section levels
- * (bottom/middle/top, X and Y independently) — the rectangular-footprint
- * equivalent of the old cone's "diameter", used for camera framing and as a
- * fallback beam-layout radius when /geometry has no matching beam point.
+ * (bottom/middle/top) — the footprint's "diameter", used for camera framing and
+ * as a fallback beam-layout radius when /geometry has no matching beam point.
+ * Rectangular vessels use independent X/Y widths; round ones use their diameters.
  */
 export function maxShapeHorizontalExtent(shape: BunkerShape): number {
+  if (shape.type === 'tiered_round') {
+    return Math.max(shape.top_diameter_m, shape.middle_diameter_m, shape.bottom_diameter_m)
+  }
   return Math.max(
     shape.top_x_m,
     shape.top_y_m,

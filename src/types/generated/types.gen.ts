@@ -542,7 +542,14 @@ export type LatestMeasurementOut = {
      * Beams
      */
     beams: Array<BeamReadingOut>;
-    surface?: SurfaceOut | null;
+    /**
+     * Surface
+     */
+    surface?: ({
+        grid: 'rect';
+    } & SurfaceOut) | ({
+        grid: 'polar';
+    } & PolarSurfaceOut) | null;
     /**
      * Geometry Version
      */
@@ -779,6 +786,46 @@ export type PacketQuarantinedIn = {
 };
 
 /**
+ * PolarSurfaceOut
+ *
+ * Полярная сетка поверхности руды: z[j][i] — высота в узле кольца j, угла i.
+ */
+export type PolarSurfaceOut = {
+    /**
+     * Grid
+     */
+    grid?: 'polar';
+    /**
+     * N Angle
+     */
+    n_angle: number;
+    /**
+     * N Ring
+     */
+    n_ring: number;
+    /**
+     * Angle Deg
+     */
+    angle_deg: Array<number>;
+    /**
+     * Radius M
+     */
+    radius_m: Array<number>;
+    /**
+     * Z
+     */
+    z: Array<Array<number>>;
+    /**
+     * Min
+     */
+    min: number;
+    /**
+     * Max
+     */
+    max: number;
+};
+
+/**
  * RadarDownIn
  */
 export type RadarDownIn = {
@@ -860,6 +907,10 @@ export type StatsOut = {
  * Сетка поверхности руды: z[j][i] — высота в узле (x[i], y[j]).
  */
 export type SurfaceOut = {
+    /**
+     * Grid
+     */
+    grid?: 'rect';
     /**
      * Nx
      */

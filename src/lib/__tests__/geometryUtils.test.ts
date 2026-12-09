@@ -5,9 +5,9 @@ import {
   maxShapeHorizontalExtent,
   sensorBoresightDirection,
 } from '../geometryUtils'
-import type { BunkerGeometry, BunkerShape } from '../../types'
+import type { BunkerGeometry, RectShape } from '../../types'
 
-const makeShape = (overrides: Partial<BunkerShape> = {}): BunkerShape => ({
+const makeShape = (overrides: Partial<RectShape> = {}): RectShape => ({
   type: 'tiered_rect',
   bottom_x_m: 1.8,
   bottom_y_m: 2.4,

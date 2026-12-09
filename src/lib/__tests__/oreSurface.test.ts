@@ -36,6 +36,7 @@ function beamOf(name: string) {
 }
 
 const tiny: OreSurfaceGrid = {
+  grid: 'rect',
   nx: 3,
   ny: 2,
   x: [-1, 0, 1],
@@ -229,6 +230,7 @@ describe('floorHeightAt (as backend floor_height)', () => {
 // у краёв узлы подняты до «дна» стенки — так проверяется обрезка по стенке.
 const WIDE_AXIS = Array.from({ length: 18 }, (_, k) => -1.6 + (k * 3.2) / 17)
 const wide: OreSurfaceGrid = {
+  grid: 'rect',
   nx: 18,
   ny: 18,
   x: WIDE_AXIS,
@@ -295,6 +297,7 @@ describe('surfaceColorRange (5th…95th percentile of nodes)', () => {
   it('cuts the extreme nodes: 0…100 in 101 nodes → 5…95', () => {
     const values = Array.from({ length: 101 }, (_, k) => k)
     const grid: OreSurfaceGrid = {
+      grid: 'rect',
       nx: 101,
       ny: 1,
       x: values,

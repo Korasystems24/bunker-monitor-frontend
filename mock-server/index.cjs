@@ -21,6 +21,15 @@ const LEVELS_UMB01 = {
   mass: 9.032,
 }
 
+// Round-vessel frame from the stand: MOCK_VESSEL=round makes bunker-1 serve the
+// round geometry and its polar surface instead of the prod UMB01 frame. Same
+// envelope as the other fixtures: id/ts stay live, beams/surface come as captured.
+const ROUND_VESSEL = process.env.MOCK_VESSEL === 'round'
+const GEOMETRY_ROUND = require('./fixtures/geometry-round.json')
+const LATEST_ROUND = require('./fixtures/latest-round.json')
+const ACTIVE_BEAMS = ROUND_VESSEL ? LATEST_ROUND.beams : BEAMS_UMB01
+const ACTIVE_SURFACE = ROUND_VESSEL ? LATEST_ROUND.surface : SURFACE_UMB01
+
 // Version of the vessel geometry, exposed as `geometry_version` in /measurements/latest.
 // Only bunker-1 has geometry from the sensor config; other bunkers report null (catalog).
 // POST /mock/geometry-bump simulates the backend accepting a new geometry.
@@ -468,7 +477,8 @@ app.get('/api/v1/bunkers/:bunker_id/geometry', (req, res) => {
   const { bunker_id } = req.params
   const problem = geometryProblems[bunker_id]
   if (bunker_id === 'bunker-1') {
-    return res.json(problem ? { ...GEOMETRY_UMB01, problem } : GEOMETRY_UMB01)
+    const geometry = ROUND_VESSEL ? GEOMETRY_ROUND : GEOMETRY_UMB01
+    return res.json(problem ? { ...geometry, problem } : geometry)
   }
   const geom = buildGeometry(bunker_id)
   res.json(problem ? { ...geom, problem } : geom)
@@ -479,14 +489,24 @@ app.get('/api/v1/bunkers/:bunker_id/measurements/latest', (req, res) => {
   const list = history[bunker_id]
   if (!list || list.length === 0) return res.status(404).json({ error: 'No measurements' })
   const latest = list[list.length - 1]
-  // bunker-1 mirrors the real UMB01 frame: its levels, volume, mass, 64 beams and
-  // the backend-computed surface grid (only id/ts stay live).
+  // bunker-1 mirrors the captured frame (UMB01, or the round vessel with
+  // MOCK_VESSEL=round): its levels, volume, mass, 64 beams and the backend-computed
+  // surface grid (only id/ts stay live).
   if (bunker_id === 'bunker-1') {
+    const levels = ROUND_VESSEL
+      ? {
+          avg_level: LATEST_ROUND.avg_level,
+          min_level: LATEST_ROUND.min_level,
+          max_level: LATEST_ROUND.max_level,
+          volume: LATEST_ROUND.volume,
+          mass: LATEST_ROUND.mass,
+        }
+      : LEVELS_UMB01
     return res.json({
       ...latest,
-      ...LEVELS_UMB01,
-      beams: BEAMS_UMB01,
-      surface: SURFACE_UMB01,
+      ...levels,
+      beams: ACTIVE_BEAMS,
+      surface: ACTIVE_SURFACE,
       geometry_version: geometryVersion,
     })
   }
@@ -542,9 +562,9 @@ app.get('/api/v1/bunkers/:bunker_id/buildup', (req, res) => {
     bunker_id,
     ts: latest.ts,
     threshold_m: BUILDUP_DEVIATION_THRESHOLD_M,
-    // bunker-1: same captured prod beams as /measurements/latest — otherwise the
+    // bunker-1: same captured beams as /measurements/latest — otherwise the
     // buildup marks come from a different (synthetic) frame than the beams on screen.
-    zones: computeBuildupZones(bunker_id === 'bunker-1' ? { beams: BEAMS_UMB01 } : latest),
+    zones: computeBuildupZones(bunker_id === 'bunker-1' ? { beams: ACTIVE_BEAMS } : latest),
   })
 })
 

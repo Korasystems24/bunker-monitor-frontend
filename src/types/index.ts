@@ -31,10 +31,25 @@ export interface Beam {
 // z[j][i] is the height at node (x[i], y[j]); min/max are over all z values.
 // The frontend only renders this grid — it never interpolates beam readings itself.
 export interface OreSurfaceGrid {
+  grid: 'rect'
   nx: number
   ny: number
   x: number[]
   y: number[]
+  z: number[][]
+  min: number
+  max: number
+}
+
+// Polar ore surface grid for a round vessel. Node (ring j, angle i) sits at
+// angle_deg[i] at radius_m[j] from the vessel axis; z[j][i] is its height.
+// min/max are over all z values. The frontend only renders this grid.
+export interface PolarSurfaceGrid {
+  grid: 'polar'
+  n_angle: number
+  n_ring: number
+  angle_deg: number[]
+  radius_m: number[]
   z: number[][]
   min: number
   max: number
@@ -50,7 +65,7 @@ export interface Measurement {
   volume: number | null
   beams: Beam[]
   // null when the backend has no surface (no reliable beams or no sensor geometry).
-  surface: OreSurfaceGrid | null
+  surface: OreSurfaceGrid | PolarSurfaceGrid | null
   // Version of the vessel geometry this measurement was computed with; null when the
   // backend has no sensor geometry and uses catalog data.
   geometry_version: string | null
@@ -114,30 +129,43 @@ export interface BeamGeometryPoint {
   min_height?: number
 }
 
-// Vessel model: a rectangular-footprint tank of three parts standing on each other
-// from the floor (z = 0) — bottom (bottom → middle section), middle (constant middle
-// section), top (middle → top section). `*_height_m` are the HEIGHTS OF THE PARTS,
-// not section levels; see `sectionLevels` in lib/oreSurface.ts. Above the top part
-// the walls are vertical up to `vessel_height_m`. X and Y widths are independent; the
-// footprint can be rotated around the vertical (OZ) axis by a multiple of 90°. All
-// values come from /geometry.
-export interface BunkerShape {
-  type: 'tiered_rect'
-  bottom_x_m: number
-  bottom_y_m: number
+// Vessel model: a tank of three parts standing on each other from the floor
+// (z = 0) — bottom (bottom → middle section), middle (constant middle section),
+// top (middle → top section). `*_height_m` are the HEIGHTS OF THE PARTS, not
+// section levels; see `sectionLevels` in lib/oreSurface.ts. Above the top part
+// the walls are vertical up to `vessel_height_m`. All values come from /geometry.
+interface VesselParts {
   bottom_height_m: number
-  middle_x_m: number
-  middle_y_m: number
   middle_height_m: number
-  top_x_m: number
-  top_y_m: number
   top_height_m: number
   vessel_height_m: number
   // Reference full-vessel capacity from the Configurator — informational only,
   // the frontend keeps using measurement.volume, it does not derive volume from this.
   full_volume_m3: number
+}
+
+// Rectangular footprint: X and Y widths are independent; the footprint can be
+// rotated around the vertical (OZ) axis by a multiple of 90°.
+export interface RectShape extends VesselParts {
+  type: 'tiered_rect'
+  bottom_x_m: number
+  bottom_y_m: number
+  middle_x_m: number
+  middle_y_m: number
+  top_x_m: number
+  top_y_m: number
   rotation_deg: number
 }
+
+// Round footprint: circular sections; no rotation.
+export interface RoundShape extends VesselParts {
+  type: 'tiered_round'
+  bottom_diameter_m: number
+  middle_diameter_m: number
+  top_diameter_m: number
+}
+
+export type BunkerShape = RectShape | RoundShape
 
 // Sensor (levelmeter) placement + orientation from the Configurator. Resolves the
 // former open question about tilt azimuth (README, old open question №8): instead of

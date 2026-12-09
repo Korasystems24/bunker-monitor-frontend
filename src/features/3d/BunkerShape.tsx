@@ -115,23 +115,107 @@ function buildTieredWireframeGeometry(rings: Ring[]): THREE.BufferGeometry {
   return new THREE.BufferGeometry().setFromPoints(points)
 }
 
+const ROUND_SIDES = 64
+const ROUND_GENERATRICES = 8
+
+interface RoundRing {
+  radius: number
+  z: number
+}
+
+/** Round shell: each wall ring is a 64-gon, consecutive rings are joined by quads. */
+function buildRoundShellGeometry(rings: RoundRing[]): THREE.BufferGeometry {
+  const positions: number[] = []
+  const indices: number[] = []
+
+  rings.forEach(({ radius, z }) => {
+    for (let k = 0; k < ROUND_SIDES; k++) {
+      const theta = (k / ROUND_SIDES) * Math.PI * 2
+      positions.push(radius * Math.cos(theta), z, radius * Math.sin(theta))
+    }
+  })
+
+  for (let r = 0; r < rings.length - 1; r++) {
+    const base = r * ROUND_SIDES
+    const nextBase = (r + 1) * ROUND_SIDES
+    for (let k = 0; k < ROUND_SIDES; k++) {
+      const kNext = (k + 1) % ROUND_SIDES
+      const a = base + k
+      const b = base + kNext
+      const aTop = nextBase + k
+      const bTop = nextBase + kNext
+      indices.push(a, b, aTop)
+      indices.push(b, bTop, aTop)
+    }
+  }
+
+  const geom = new THREE.BufferGeometry()
+  geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3))
+  geom.setIndex(indices)
+  geom.computeVertexNormals()
+  return geom
+}
+
 /**
- * Bunker envelope: the production "tiered_rect" vessel model from /geometry
- * (or the dev fallback shape). The wall rings come from `vesselRings(shape)`:
- * the vessel parts stacked from the floor (bottom → middle section, constant
- * middle section, middle → top section), each section with independent X/Y
- * half-widths, plus a vertical run to `vessel_height_m` when it is higher —
- * exactly how the backend's `half_widths` treats them, so the ore surface
- * never pokes through a wall. Rotated around the vertical axis by
- * `rotation_deg` (always a multiple of 90°, per the Configurator). Rendered as
- * a translucent shell with edge lines so the ore surface and beam markers
- * remain visible inside — this is a spatial reference, not a solid object.
+ * Round wireframe: the circumference of each ring plus 8 generatrices through 45°
+ * between consecutive rings. Drawn explicitly (like the rectangular outline), so
+ * no seam is dropped by a dihedral-angle heuristic.
+ */
+function buildRoundWireframeGeometry(rings: RoundRing[]): THREE.BufferGeometry {
+  const points: THREE.Vector3[] = []
+  const pointAt = (ring: RoundRing, k: number): THREE.Vector3 => {
+    const theta = (k / ROUND_SIDES) * Math.PI * 2
+    return new THREE.Vector3(ring.radius * Math.cos(theta), ring.z, ring.radius * Math.sin(theta))
+  }
+
+  rings.forEach((ring) => {
+    for (let k = 0; k < ROUND_SIDES; k++) {
+      points.push(pointAt(ring, k), pointAt(ring, (k + 1) % ROUND_SIDES))
+    }
+  })
+
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let g = 0; g < ROUND_GENERATRICES; g++) {
+      const k = (g / ROUND_GENERATRICES) * ROUND_SIDES
+      points.push(pointAt(rings[r], k), pointAt(rings[r + 1], k))
+    }
+  }
+
+  return new THREE.BufferGeometry().setFromPoints(points)
+}
+
+/**
+ * Bunker envelope from /geometry (or the dev fallback shape), either the
+ * rectangular "tiered_rect" model or the round "tiered_round" one. The wall rings
+ * come from `vesselRings(shape)`: the vessel parts stacked from the floor
+ * (bottom → middle section, constant middle section, middle → top section), plus
+ * a vertical run to `vessel_height_m` when it is higher — exactly how the backend
+ * treats them, so the ore surface never pokes through a wall. A rectangular
+ * footprint is rotated around the vertical axis by `rotation_deg` (always a
+ * multiple of 90°, per the Configurator); a round one has no rotation. Rendered as
+ * a translucent shell with edge lines so the ore surface and beam markers remain
+ * visible inside — this is a spatial reference, not a solid object.
  */
 export function BunkerShape({ shape }: BunkerShapeProps) {
-  const rings = useMemo<Ring[]>(() => vesselRings(shape), [shape])
-
-  const geometry = useMemo(() => buildTieredShellGeometry(rings), [rings])
-  const wireframeGeometry = useMemo(() => buildTieredWireframeGeometry(rings), [rings])
+  const { geometry, wireframeGeometry } = useMemo(() => {
+    const rings = vesselRings(shape)
+    if (shape.type === 'tiered_round') {
+      const roundRings: RoundRing[] = rings.map((ring) => ({ radius: ring.radius ?? 0, z: ring.z }))
+      return {
+        geometry: buildRoundShellGeometry(roundRings),
+        wireframeGeometry: buildRoundWireframeGeometry(roundRings),
+      }
+    }
+    const rectRings: Ring[] = rings.map((ring) => ({
+      xHalf: ring.xHalf ?? 0,
+      yHalf: ring.yHalf ?? 0,
+      z: ring.z,
+    }))
+    return {
+      geometry: buildTieredShellGeometry(rectRings),
+      wireframeGeometry: buildTieredWireframeGeometry(rectRings),
+    }
+  }, [shape])
 
   useEffect(
     () => () => {
@@ -141,7 +225,8 @@ export function BunkerShape({ shape }: BunkerShapeProps) {
     [geometry, wireframeGeometry],
   )
 
-  const rotationRad = THREE.MathUtils.degToRad(shape.rotation_deg ?? 0)
+  const rotationRad =
+    shape.type === 'tiered_rect' ? THREE.MathUtils.degToRad(shape.rotation_deg ?? 0) : 0
   const maxExtent = maxShapeHorizontalExtent(shape)
 
   return (
