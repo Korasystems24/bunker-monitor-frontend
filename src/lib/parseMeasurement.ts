@@ -23,17 +23,25 @@ export function isBeamDisabled(beam: ParsedBeam): boolean {
 }
 
 /**
+ * Beam stopped at the vessel wall or floor: its height is the hit point, not an ore level.
+ */
+export function isBeamOnWall(beam: ParsedBeam): boolean {
+  return beam.statusFlags.includes('TooLong')
+}
+
+/**
  * Height to paint on the beam map, table, and 3D scene.
  * By default only a reliable positive height counts.
  * With `showAllExceptDisabled`, every positive height from the backend is shown
- * except beams flagged Disabled (those stay empty — height 0 is not ore level).
+ * except beams flagged Disabled (those stay empty — height 0 is not ore level)
+ * and beams stopped at the wall (their height is a hit point).
  */
 export function hasDisplayHeight(
   beam: ParsedBeam,
   showAllExceptDisabled: boolean,
 ): beam is ParsedBeam & { height: number } {
   if (beam.height == null || !(beam.height > 0)) return false
-  if (showAllExceptDisabled) return !isBeamDisabled(beam)
+  if (showAllExceptDisabled) return !isBeamDisabled(beam) && !isBeamOnWall(beam)
   return beam.reliable
 }
 

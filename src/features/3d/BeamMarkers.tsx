@@ -7,7 +7,7 @@ import { resolveBeamXY, maxBeamRadius, maxShapeHorizontalExtent } from '../../li
 import { heightToColor, computeHeightRange } from '../../lib/colorScale'
 import { beamEndPoint, surfaceNorm } from '../../lib/oreSurface'
 import { BeamTooltip } from '../dashboard/BeamTooltip'
-import { hasDisplayHeight, isBeamDisabled } from '../../lib/parseMeasurement'
+import { hasDisplayHeight, isBeamDisabled, isBeamOnWall } from '../../lib/parseMeasurement'
 
 interface BeamMarkersProps {
   beams: ParsedBeam[]
@@ -21,6 +21,7 @@ interface BeamMarkersProps {
 
 const MARKER_RADIUS = 0.04
 const UNRELIABLE_COLOR = '#64748b'
+const WALL_COLOR = '#eab308'
 
 /**
  * One marker per beam, positioned at its real (or fallback) x/y and at its
@@ -31,8 +32,9 @@ const UNRELIABLE_COLOR = '#64748b'
  * shape, not just a dimmer colour, per the colourblind-accessibility rule — and
  * are labelled only on hover/selection. With showAllExceptDisabled, unreliable
  * beams with a positive height sit at that height and Disabled beams are
- * omitted. Click selects a beam (synced with the 2D grid); hover/selection
- * shows the shared tooltip.
+ * omitted. A beam stopped at the wall sits at its hit point (from /geometry)
+ * and renders as a yellow wireframe cube in both modes. Click selects a beam
+ * (synced with the 2D grid); hover/selection shows the shared tooltip.
  */
 export function BeamMarkers({
   beams,
@@ -72,8 +74,9 @@ export function BeamMarkers({
           const beam = beamMap.get(beamName)
           if (showAllExceptDisabled && beam && isBeamDisabled(beam)) return []
 
+          const onWall = Boolean(beam && isBeamOnWall(beam))
           const endPoint =
-            beam && geometry && hasDisplayHeight(beam, showAllExceptDisabled)
+            beam && geometry && !onWall && hasDisplayHeight(beam, showAllExceptDisabled)
               ? beamEndPoint(geometry, beamName, beam.height)
               : null
 
@@ -82,7 +85,11 @@ export function BeamMarkers({
             : resolveBeamXY(axis, position, geometry, fallbackMaxRadius)
 
           let worldHeight: number
-          if (beam && hasDisplayHeight(beam, showAllExceptDisabled)) {
+          if (onWall) {
+            // Wall beams sit at the hit point on the wall/floor, like non-displayed beams.
+            const geomBeam = geometry?.beams.find((b) => b.axis === axis && b.position === position)
+            worldHeight = geomBeam ? geomBeam.z : 0
+          } else if (beam && hasDisplayHeight(beam, showAllExceptDisabled)) {
             // Displayed beams sit on the real beam line at the measured height.
             worldHeight = endPoint ? endPoint.z : beam.height
           } else {
@@ -92,7 +99,7 @@ export function BeamMarkers({
             worldHeight = geomBeam ? geomBeam.z : 0
           }
 
-          return [{ beamName, beam, x, y, worldHeight }]
+          return [{ beamName, beam, x, y, worldHeight, onWall }]
         }),
       ),
     [beamMap, geometry, fallbackMaxRadius, showAllExceptDisabled],
@@ -103,11 +110,12 @@ export function BeamMarkers({
 
   return (
     <group>
-      {markers.map(({ beamName, beam, x, y, worldHeight }) => {
+      {markers.map(({ beamName, beam, x, y, worldHeight, onWall }) => {
         const isSelected = selectedBeam === beamName
-        const solid = Boolean(beam && hasDisplayHeight(beam, false))
-        const color =
-          beam && solid && beam.height !== null
+        const solid = Boolean(beam && hasDisplayHeight(beam, false)) && !onWall
+        const color = onWall
+          ? WALL_COLOR
+          : beam && solid && beam.height !== null
             ? heightToColor(surfaceNorm(beam.height, heightRange.min, heightRange.max))
             : UNRELIABLE_COLOR
 
@@ -126,7 +134,10 @@ export function BeamMarkers({
             }}
             onPointerOut={() => setHoveredBeam((h) => (h === beamName ? null : h))}
           >
-            {solid ? (
+            {onWall ? (
+              // Beam stopped at the wall — a distinct wireframe cube, same in both modes
+              <boxGeometry args={[MARKER_RADIUS * 2, MARKER_RADIUS * 2, MARKER_RADIUS * 2]} />
+            ) : solid ? (
               <sphereGeometry args={[MARKER_RADIUS, 12, 12]} />
             ) : (
               <octahedronGeometry args={[MARKER_RADIUS * 1.3, 0]} />
@@ -135,7 +146,7 @@ export function BeamMarkers({
               color={color}
               wireframe={!solid}
               transparent={!solid}
-              opacity={solid ? 1 : 0.45}
+              opacity={solid ? 1 : onWall ? 0.9 : 0.45}
               emissive={isSelected ? '#60a5fa' : '#000000'}
               emissiveIntensity={isSelected ? 0.6 : 0}
             />

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   hasDisplayHeight,
+  isBeamOnWall,
   hasUsableHeight,
   isBeamDisabled,
   parseBeam,
@@ -129,6 +130,14 @@ describe('hasDisplayHeight', () => {
     const beam = parseBeam(makeBeam({ height: 2.4, status: 'Unknown, NotUsed, Disabled' }))
     expect(isBeamDisabled(beam)).toBe(true)
     expect(hasDisplayHeight(beam, true)).toBe(false)
+  })
+
+  it('never displays a beam stopped at the wall: its height is the hit point, not ore', () => {
+    const beam = parseBeam(makeBeam({ height: 2.6, status: 'TooLong, NotUsed, WeakSignal' }))
+    expect(isBeamOnWall(beam)).toBe(true)
+    expect(hasDisplayHeight(beam, false)).toBe(false)
+    expect(hasDisplayHeight(beam, true)).toBe(false)
+    expect(isBeamOnWall(parseBeam(makeBeam({ status: 'NotUsed, WeakSignal' })))).toBe(false)
   })
 
   it('rejects a non-disabled height of 0', () => {

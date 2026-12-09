@@ -1,6 +1,6 @@
 import type { Beam, BuildupZone } from '../types'
 import { BEAM_AXES, OUTER_ZONE_POSITION_THRESHOLD } from '../config'
-import { isBeamDisabled, parseBeam } from './parseMeasurement'
+import { isBeamDisabled, isBeamOnWall, parseBeam } from './parseMeasurement'
 
 // Same bands as the backend RadialSlopeDeviationDetector (radial-slope-v1).
 // The deviation threshold itself still comes from GET /buildup (`threshold_m`).
@@ -38,14 +38,16 @@ function severityFor(maxDeviation: number, thresholdM: number): BuildupZone['sev
 /**
  * Sidewall-buildup zones for the "all beams except Disabled" view.
  * Same slope check as the backend, but NotUsed / Unknown / DistanceNotUpdating
- * heights are kept. Disabled beams are left out.
+ * heights are kept. Disabled beams are left out, and so are beams stopped at the
+ * wall (their height is a hit point, not an ore level).
  */
 export function detectBuildupExceptDisabled(beams: Beam[], thresholdM: number): BuildupZone[] {
   const byAxis = new Map<string, Map<number, number>>()
   for (const axis of BEAM_AXES) byAxis.set(axis, new Map())
 
   for (const beam of beams.map(parseBeam)) {
-    if (isBeamDisabled(beam) || beam.height == null || !Number.isFinite(beam.height)) continue
+    if (isBeamDisabled(beam) || isBeamOnWall(beam)) continue
+    if (beam.height == null || !Number.isFinite(beam.height)) continue
     const parsedName = beam.parsedName
     if (!parsedName) continue
     byAxis.get(parsedName.axis)?.set(parsedName.position, beam.height)

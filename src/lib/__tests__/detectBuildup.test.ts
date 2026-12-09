@@ -30,6 +30,20 @@ describe('detectBuildupExceptDisabled', () => {
     expect(zone(beams, 'A')).toMatchObject({ severity: 'none', score: 0, affected_positions: [] })
   })
 
+  it('ignores outer beams stopped at the wall (stand bunker-001, axis B)', () => {
+    const beams = beamsFor('B', [
+      { position: 1, height: 1.85 },
+      { position: 2, height: 1.85, status: 'NotUsed, WeakSignal' },
+      { position: 3, height: 1.84, status: 'NotUsed, WeakSignal' },
+      { position: 4, height: 1.84, status: 'NotUsed, WeakSignal' },
+      { position: 5, height: 2.27, status: 'TooLong, NotUsed' },
+      { position: 6, height: 2.6, status: 'TooLong, NotUsed, WeakSignal' },
+      { position: 7, height: 2.6, status: 'TooLong, NotUsed, WeakSignal' },
+      { position: 8, height: 2.6, status: 'TooLong, NotUsed, WeakSignal' },
+    ])
+    expect(zone(beams, 'B')).toMatchObject({ severity: 'none', affected_positions: [] })
+  })
+
   it('flags an outer bump above the inner slope', () => {
     const beams = beamsFor('C', [
       ...[1, 2, 3, 4, 5].map((position) => ({

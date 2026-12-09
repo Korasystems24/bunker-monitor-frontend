@@ -13,7 +13,7 @@ import { resolveBeamXY, maxBeamRadius } from '../../lib/geometryUtils'
 import { severitySvgColor, severityIcon, severityLabel } from '../../lib/buildupUtils'
 import { BeamTooltip } from './BeamTooltip'
 import { HeightLegend } from '../../components/HeightLegend'
-import { hasDisplayHeight, isBeamDisabled } from '../../lib/parseMeasurement'
+import { hasDisplayHeight, isBeamDisabled, isBeamOnWall } from '../../lib/parseMeasurement'
 
 interface RadialBeamGridProps {
   beams: ParsedBeam[]
@@ -223,8 +223,12 @@ export function RadialBeamGrid({
               const isSelected = selectedBeam === beamName
               const isHovered = hoveredBeam === beamName
               const isOuter = pos >= 6
+              // Beam stopped at the wall: yellow outline without fill, never a height colour
+              const onWall = Boolean(showAllExceptDisabled && beam && isBeamOnWall(beam))
               let fillColor: string
-              if (!beam) {
+              if (onWall) {
+                fillColor = 'none'
+              } else if (!beam) {
                 fillColor = 'hsl(220, 10%, 25%)'
               } else if (!hasDisplayHeight(beam, showAllExceptDisabled)) {
                 fillColor = 'hsl(220, 10%, 30%)'
@@ -241,7 +245,7 @@ export function RadialBeamGrid({
               return (
                 <g key={beamName}>
                   {/* Hatching for unreliable beams — visible pattern independent of color */}
-                  {beam && !beam.reliable && (
+                  {beam && !beam.reliable && !onWall && (
                     <circle
                       cx={x}
                       cy={y}
@@ -259,10 +263,15 @@ export function RadialBeamGrid({
                     cy={y}
                     r={radius}
                     fill={fillColor}
-                    stroke={isSelected ? '#60a5fa' : isOuter ? '#334155' : 'none'}
-                    strokeWidth={isSelected ? 2 : 1}
+                    stroke={
+                      isSelected ? '#60a5fa' : onWall ? '#eab308' : isOuter ? '#334155' : 'none'
+                    }
+                    strokeWidth={isSelected || onWall ? 2 : 1}
                     opacity={
-                      beam && !beam.reliable && !hasDisplayHeight(beam, showAllExceptDisabled)
+                      beam &&
+                      !beam.reliable &&
+                      !onWall &&
+                      !hasDisplayHeight(beam, showAllExceptDisabled)
                         ? 0.45
                         : 1
                     }
@@ -272,9 +281,11 @@ export function RadialBeamGrid({
                     onClick={() => onSelectBeam(isSelected ? null : beamName)}
                     data-beam-select=""
                     aria-label={`${beamName}: ${
-                      beam && hasDisplayHeight(beam, showAllExceptDisabled)
-                        ? formatLevel(beam.height)
-                        : 'нет данных'
+                      onWall
+                        ? 'в стенку'
+                        : beam && hasDisplayHeight(beam, showAllExceptDisabled)
+                          ? formatLevel(beam.height)
+                          : 'нет данных'
                     }`}
                   />
 

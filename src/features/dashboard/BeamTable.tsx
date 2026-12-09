@@ -4,7 +4,7 @@ import type { ParsedBeam } from '../../types'
 import { BEAM_AXES, BEAM_POSITIONS, OUTER_ZONE_POSITION_THRESHOLD } from '../../config'
 import { heightToColor, computeHeightRange } from '../../lib/colorScale'
 import { formatLevel } from '../../lib/formatters'
-import { hasDisplayHeight, isBeamDisabled } from '../../lib/parseMeasurement'
+import { hasDisplayHeight, isBeamDisabled, isBeamOnWall } from '../../lib/parseMeasurement'
 import { BeamTooltip } from './BeamTooltip'
 
 interface BeamTableProps {
@@ -86,6 +86,7 @@ export function BeamTable({
                 const hiddenDisabled = Boolean(
                   showAllExceptDisabled && beam && isBeamDisabled(beam),
                 )
+                const onWall = Boolean(showAllExceptDisabled && beam && isBeamOnWall(beam))
                 const displayHeight =
                   beam && hasDisplayHeight(beam, showAllExceptDisabled) ? beam.height : null
                 const bg = cellColor(beam)
@@ -119,11 +120,24 @@ export function BeamTable({
                     onClick={() => onSelectBeam(isSelected ? null : beamName)}
                     data-beam-select=""
                     aria-label={`${beamName}: ${
-                      hiddenDisabled || !beam ? 'нет данных' : formatLevel(displayHeight)
+                      onWall
+                        ? 'в стенку'
+                        : hiddenDisabled || !beam
+                          ? 'нет данных'
+                          : formatLevel(displayHeight)
                     }`}
                   >
                     {!beam || hiddenDisabled ? (
                       <span className="text-slate-700">—</span>
+                    ) : onWall ? (
+                      // Beam stopped at the wall — its height is a hit point, not ore level
+                      <span
+                        className="inline-flex items-center justify-center text-yellow-500"
+                        title={`В стенку: ${beam.statusFlags.join(', ')}`}
+                        aria-label={`В стенку: ${beam.statusFlags.join(', ')}`}
+                      >
+                        ⊣
+                      </span>
                     ) : displayHeight == null ? (
                       // Status icon (not just color) — important for colorblind users
                       <span
@@ -171,6 +185,12 @@ export function BeamTable({
       <p className="mt-2 text-right text-xs text-slate-600">
         ✕ = недостоверный луч &nbsp;·&nbsp;
         <span className="text-amber-700">бок</span> = боковая зона
+        {showAllExceptDisabled && (
+          <>
+            {' '}
+            &nbsp;·&nbsp; <span className="text-yellow-500">⊣</span> = луч в стенку
+          </>
+        )}
       </p>
     </div>
   )

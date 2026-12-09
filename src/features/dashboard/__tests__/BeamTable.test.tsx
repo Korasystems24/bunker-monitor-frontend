@@ -37,6 +37,26 @@ describe('BeamTable', () => {
   })
 })
 
+describe('BeamTable: beams stopped at the wall', () => {
+  const wall = [parsed('B6', 2.6, 'TooLong, NotUsed, WeakSignal'), parsed('B1', 1.85, '')]
+
+  it('show-all marks a TooLong beam as "в стенку" instead of an ore height', () => {
+    render(
+      <BeamTable beams={wall} selectedBeam={null} onSelectBeam={() => {}} showAllExceptDisabled />,
+    )
+    expect(screen.getByLabelText('B6: в стенку')).toBeInTheDocument()
+    expect(screen.queryByText('2.60')).not.toBeInTheDocument()
+    expect(screen.getByText('⊣', { selector: '[title]' })).toBeInTheDocument()
+    expect(screen.getByText(/= луч в стенку/)).toBeInTheDocument()
+  })
+
+  it('without show-all a TooLong beam stays a plain unreliable ✕', () => {
+    render(<BeamTable beams={wall} selectedBeam={null} onSelectBeam={() => {}} />)
+    expect(screen.getByLabelText('B6: —')).toBeInTheDocument()
+    expect(screen.queryByText(/= луч в стенку/)).not.toBeInTheDocument()
+  })
+})
+
 describe('BeamTablePanel', () => {
   it('checkbox asks to show every beam except Disabled', async () => {
     const user = userEvent.setup()
