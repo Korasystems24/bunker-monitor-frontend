@@ -44,7 +44,7 @@ export function DashboardPage() {
     error: measurementError,
   } = useLatestMeasurement(activeBunkerId)
 
-  const { data: geometry } = useGeometry(activeBunkerId)
+  const { data: geometry } = useGeometry(activeBunkerId, measurement?.geometry_version)
   const { data: buildup, isLoading: buildupLoading } = useBuildup(activeBunkerId)
 
   const displayedBuildup = useMemo(() => {

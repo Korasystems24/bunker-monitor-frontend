@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { POLL_INTERVAL_MS } from '../config'
 import { bunkersApi } from './bunkers'
 import type { BunkerInfo, MeasurementSummary } from '../types'
@@ -7,7 +7,8 @@ const queryKeys = {
   bunkers: () => ['bunkers'] as const,
   latestMeasurement: (bunkerId: string) => ['bunkers', bunkerId, 'latest'] as const,
   stats: (bunkerId: string, period: string) => ['bunkers', bunkerId, 'stats', period] as const,
-  geometry: (bunkerId: string) => ['bunkers', bunkerId, 'geometry'] as const,
+  geometry: (bunkerId: string, version?: string | null) =>
+    ['bunkers', bunkerId, 'geometry', version] as const,
   health: () => ['health'] as const,
   buildup: (bunkerId: string) => ['bunkers', bunkerId, 'buildup'] as const,
 }
@@ -38,11 +39,14 @@ export function useStats(bunkerId: string, period: 'day' | 'week' | 'month') {
   })
 }
 
-export function useGeometry(bunkerId: string) {
+export function useGeometry(bunkerId: string, version?: string | null) {
   return useQuery({
-    queryKey: queryKeys.geometry(bunkerId),
+    queryKey: queryKeys.geometry(bunkerId, version),
     queryFn: () => bunkersApi.getGeometry(bunkerId),
-    staleTime: Infinity, // geometry doesn't change during a session
+    // The geometry is cached until its version changes: a new version is part of the key,
+    // so it starts a fresh query while the previous geometry stays on screen meanwhile.
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
     enabled: Boolean(bunkerId),
   })
 }

@@ -39,6 +39,7 @@ const makeMeasurement = (beams: Beam[]): Measurement => ({
   volume: 17.2,
   beams,
   surface: null,
+  geometry_version: null,
 })
 
 const makeBuildup = (zones: BuildupAnalysis['zones']): BuildupAnalysis => ({

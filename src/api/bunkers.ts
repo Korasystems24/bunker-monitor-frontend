@@ -33,8 +33,13 @@ export const bunkersApi = {
   getStats: (bunkerId: string, period: 'day' | 'week' | 'month') =>
     apiFetch<BunkerStats>(`/bunkers/${encodeURIComponent(bunkerId)}/stats?period=${period}`),
 
+  // The API serves /geometry with Cache-Control max-age, so bypass the HTTP cache and
+  // revalidate (the browser still gets a cheap 304 when nothing changed). Otherwise a
+  // refetch after a geometry change would receive the stale cached response.
   getGeometry: (bunkerId: string) =>
-    apiFetch<BunkerGeometry>(`/bunkers/${encodeURIComponent(bunkerId)}/geometry`),
+    apiFetch<BunkerGeometry>(`/bunkers/${encodeURIComponent(bunkerId)}/geometry`, {
+      cache: 'no-cache',
+    }),
 
   getHealth: () => apiFetch<Health>('/health'),
 

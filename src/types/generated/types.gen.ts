@@ -452,6 +452,10 @@ export type LatestMeasurementOut = {
      */
     beams: Array<BeamReadingOut>;
     surface?: SurfaceOut | null;
+    /**
+     * Geometry Version
+     */
+    geometry_version?: string | null;
 };
 
 /**
@@ -479,7 +483,9 @@ export type MbrBeamIn = {
 /**
  * MbrDimensionsIn
  *
- * Размеры сосуда в трёх сечениях: низ, середина, верх (метры).
+ * Сечения сосуда (низ, середина, верх) и высоты его частей (метры).
+ *
+ * `*_height` — высоты нижней, средней и верхней частей, а не отметки сечений.
  */
 export type MbrDimensionsIn = {
     /**

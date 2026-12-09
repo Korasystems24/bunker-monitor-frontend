@@ -21,6 +21,11 @@ const LEVELS_UMB01 = {
   mass: 9.032,
 }
 
+// Version of the vessel geometry, exposed as `geometry_version` in /measurements/latest.
+// Only bunker-1 has geometry from the sensor config; other bunkers report null (catalog).
+// POST /mock/geometry-bump simulates the backend accepting a new geometry.
+let geometryVersion = '2026-11-30T00:00:00.000Z'
+
 const app = express()
 const PORT = 3001
 
@@ -355,6 +360,12 @@ app.post('/api/v1/debug/edge-offline', (req, res) => {
   res.json({ edgeOnline })
 })
 
+// POST /mock/geometry-bump — simulate the backend accepting a new vessel geometry version
+app.post('/mock/geometry-bump', (_req, res) => {
+  geometryVersion = new Date().toISOString()
+  res.json({ geometry_version: geometryVersion })
+})
+
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
 app.get('/api/v1/health', (_req, res) => {
@@ -393,9 +404,15 @@ app.get('/api/v1/bunkers/:bunker_id/measurements/latest', (req, res) => {
   // bunker-1 mirrors the real UMB01 frame: its levels, volume, mass, 64 beams and
   // the backend-computed surface grid (only id/ts stay live).
   if (bunker_id === 'bunker-1') {
-    return res.json({ ...latest, ...LEVELS_UMB01, beams: BEAMS_UMB01, surface: SURFACE_UMB01 })
+    return res.json({
+      ...latest,
+      ...LEVELS_UMB01,
+      beams: BEAMS_UMB01,
+      surface: SURFACE_UMB01,
+      geometry_version: geometryVersion,
+    })
   }
-  res.json({ ...latest, surface: null })
+  res.json({ ...latest, surface: null, geometry_version: null })
 })
 
 app.get('/api/v1/bunkers/:bunker_id/measurements', (req, res) => {
@@ -510,4 +527,5 @@ app.listen(PORT, () => {
   console.log('  GET  /api/v1/bunkers/:id/buildup')
   console.log('  GET  /api/v1/health')
   console.log('  POST /api/v1/debug/edge-offline  { "online": false }')
+  console.log('  POST /mock/geometry-bump')
 })

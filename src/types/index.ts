@@ -42,6 +42,9 @@ export interface Measurement {
   beams: Beam[]
   // null when the backend has no surface (no reliable beams or no sensor geometry).
   surface: OreSurfaceGrid | null
+  // Version of the vessel geometry this measurement was computed with; null when the
+  // backend has no sensor geometry and uses catalog data.
+  geometry_version: string | null
 }
 
 // Paginated /measurements items intentionally omit beams in the real backend.

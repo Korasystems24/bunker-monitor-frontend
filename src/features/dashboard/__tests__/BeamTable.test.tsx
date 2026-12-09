@@ -51,6 +51,7 @@ describe('BeamTablePanel', () => {
       volume: 5,
       beams: beams.map(({ beam_name, height, status }) => ({ beam_name, height, status })),
       surface: null,
+      geometry_version: null,
     }
 
     render(

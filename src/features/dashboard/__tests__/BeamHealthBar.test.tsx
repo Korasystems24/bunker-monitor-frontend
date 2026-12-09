@@ -19,6 +19,7 @@ const makeMeasurement = (beams: Beam[]): Measurement => ({
   volume: 5,
   beams,
   surface: null,
+  geometry_version: null,
 })
 
 describe('BeamHealthBar', () => {

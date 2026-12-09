@@ -12,6 +12,7 @@ const makeMeasurement = (overrides: Partial<Measurement> = {}): Measurement => (
   volume: 17.2,
   beams: [],
   surface: null,
+  geometry_version: null,
   ...overrides,
 })
 
