@@ -32,9 +32,11 @@ const WALL_COLOR = '#eab308'
  * shape, not just a dimmer colour, per the colourblind-accessibility rule — and
  * are labelled only on hover/selection. With showAllExceptDisabled, unreliable
  * beams with a positive height sit at that height and Disabled beams are
- * omitted. A beam stopped at the wall sits at its hit point (from /geometry)
- * and renders as a yellow wireframe cube in both modes. Click selects a beam
- * (synced with the 2D grid); hover/selection shows the shared tooltip.
+ * omitted. A beam stopped at the wall sits at its hit point (from /geometry):
+ * with showAllExceptDisabled it renders as a yellow wireframe cube, otherwise
+ * it looks like any other unreliable beam — a grey wireframe octahedron.
+ * Click selects a beam (synced with the 2D grid); hover/selection shows the
+ * shared tooltip.
  */
 export function BeamMarkers({
   beams,
@@ -112,8 +114,10 @@ export function BeamMarkers({
     <group>
       {markers.map(({ beamName, beam, x, y, worldHeight, onWall }) => {
         const isSelected = selectedBeam === beamName
+        // Wall beams get their own marker (yellow cube) only in the "all beams" mode.
+        const wallMarker = onWall && showAllExceptDisabled
         const solid = Boolean(beam && hasDisplayHeight(beam, false)) && !onWall
-        const color = onWall
+        const color = wallMarker
           ? WALL_COLOR
           : beam && solid && beam.height !== null
             ? heightToColor(surfaceNorm(beam.height, heightRange.min, heightRange.max))
@@ -134,8 +138,8 @@ export function BeamMarkers({
             }}
             onPointerOut={() => setHoveredBeam((h) => (h === beamName ? null : h))}
           >
-            {onWall ? (
-              // Beam stopped at the wall — a distinct wireframe cube, same in both modes
+            {wallMarker ? (
+              // Beam stopped at the wall, "all beams" mode — a distinct wireframe cube
               <boxGeometry args={[MARKER_RADIUS * 2, MARKER_RADIUS * 2, MARKER_RADIUS * 2]} />
             ) : solid ? (
               <sphereGeometry args={[MARKER_RADIUS, 12, 12]} />
@@ -146,7 +150,7 @@ export function BeamMarkers({
               color={color}
               wireframe={!solid}
               transparent={!solid}
-              opacity={solid ? 1 : onWall ? 0.9 : 0.45}
+              opacity={solid ? 1 : wallMarker ? 0.9 : 0.45}
               emissive={isSelected ? '#60a5fa' : '#000000'}
               emissiveIntensity={isSelected ? 0.6 : 0}
             />

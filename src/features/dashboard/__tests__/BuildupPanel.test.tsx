@@ -62,7 +62,7 @@ describe('BuildupPanel', () => {
   it('notes that every beam except Disabled is included when that mode is on', () => {
     const analysis = makeAnalysis([zone('A', 'none')])
     render(<BuildupPanel analysis={analysis} isLoading={false} countsAllExceptDisabled />)
-    expect(screen.getByText(/кроме статуса Disabled/)).toBeInTheDocument()
+    expect(screen.getByText(/кроме статуса Disabled и лучей «в стенку»/)).toBeInTheDocument()
   })
 
   it('shows an empty message when there is no data at all', () => {
