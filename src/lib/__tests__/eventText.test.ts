@@ -14,7 +14,7 @@ describe('geometryFieldLabel', () => {
   })
 
   it('unknown field is shown as is', () => {
-    expect(geometryFieldLabel('dimensions.diameter')).toBe('dimensions.diameter')
+    expect(geometryFieldLabel('dimensions.section_angle')).toBe('dimensions.section_angle')
   })
 })
 
@@ -44,5 +44,24 @@ describe('beamsChangedLabel', () => {
   })
   it('count otherwise', () => {
     expect(beamsChangedLabel(3)).toBe('лучи: изменено 3')
+  })
+})
+
+describe('shape change fields', () => {
+  it('field missing in one version is a dash', () => {
+    expect(formatGeometryChange({ field: 'dimensions.middle_x', old: 2.4, new: null })).toBe(
+      'средняя часть, X: 2.40 м → —',
+    )
+    expect(formatGeometryChange({ field: 'dimensions.middle_diameter', old: null, new: 2.4 })).toBe(
+      'средняя часть, диаметр: — → 2.40 м',
+    )
+  })
+
+  it.each([
+    ['dimensions.top_diameter', 'верхняя часть, диаметр'],
+    ['dimensions.diameter', 'диаметр'],
+    ['dimensions.height', 'высота сосуда'],
+  ])('%s → %s', (field, label) => {
+    expect(geometryFieldLabel(field)).toBe(label)
   })
 })

@@ -270,11 +270,11 @@ export type GeometryFieldChangeOut = {
     /**
      * Old
      */
-    old: number | string;
+    old: number | string | null;
     /**
      * New
      */
-    new: number | string;
+    new: number | string | null;
 };
 
 /**
@@ -304,8 +304,11 @@ export type GeometryRequest = {
     /**
      * Vessel Type
      */
-    vessel_type: 'Rectangular';
-    dimensions: MbrDimensionsIn;
+    vessel_type: 'Rectangular' | 'Round' | 'Star';
+    /**
+     * Dimensions
+     */
+    dimensions: MbrDimensionsIn | MbrRoundDimensionsIn | MbrStarDimensionsIn;
     sensor: MbrSensorIn;
     /**
      * Beams
@@ -633,6 +636,38 @@ export type MbrPointIn = {
 };
 
 /**
+ * MbrRoundDimensionsIn
+ *
+ * Круглые сечения (низ, середина, верх) и высоты частей (метры).
+ */
+export type MbrRoundDimensionsIn = {
+    /**
+     * Bottom Height
+     */
+    bottom_height: number;
+    /**
+     * Middle Height
+     */
+    middle_height: number;
+    /**
+     * Top Height
+     */
+    top_height: number;
+    /**
+     * Bottom Diameter
+     */
+    bottom_diameter: number;
+    /**
+     * Middle Diameter
+     */
+    middle_diameter: number;
+    /**
+     * Top Diameter
+     */
+    top_diameter: number;
+};
+
+/**
  * MbrSensorIn
  */
 export type MbrSensorIn = {
@@ -649,6 +684,22 @@ export type MbrSensorIn = {
      */
     gamma: number;
     srp: MbrPointIn;
+};
+
+/**
+ * MbrStarDimensionsIn
+ *
+ * Размеры сосуда формы «звезда»: диаметр и высота (метры).
+ */
+export type MbrStarDimensionsIn = {
+    /**
+     * Diameter
+     */
+    diameter: number;
+    /**
+     * Height
+     */
+    height: number;
 };
 
 /**

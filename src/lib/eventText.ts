@@ -23,7 +23,8 @@ const ANGLE_LABELS: Record<string, string> = {
   gamma: 'γ',
 }
 
-const METRE_FIELDS = /^(dimensions\.[a-z]+_(height|x|y)|sensor\.srp\.[xyz])$/
+const METRE_FIELDS =
+  /^(dimensions\.[a-z]+_(height|x|y|diameter)|dimensions\.(diameter|height)|sensor\.srp\.[xyz])$/
 const ANGLE_FIELDS = /^sensor\.(alfa|beta|gamma)$/
 
 /**
@@ -33,13 +34,16 @@ const ANGLE_FIELDS = /^sensor\.(alfa|beta|gamma)$/
 export function geometryFieldLabel(field: string): string {
   if (field === 'vessel_type') return 'форма сосуда'
 
-  const dimension = /^dimensions\.(bottom|middle|top)_(height|x|y)$/.exec(field)
+  const dimension = /^dimensions\.(bottom|middle|top)_(height|x|y|diameter)$/.exec(field)
   if (dimension) {
     const part = PART_LABELS[dimension[1]]
-    return dimension[2] === 'height'
-      ? `${part} часть, высота`
-      : `${part} часть, ${AXIS_LABELS[dimension[2]]}`
+    if (dimension[2] === 'height') return `${part} часть, высота`
+    if (dimension[2] === 'diameter') return `${part} часть, диаметр`
+    return `${part} часть, ${AXIS_LABELS[dimension[2]]}`
   }
+
+  if (field === 'dimensions.diameter') return 'диаметр'
+  if (field === 'dimensions.height') return 'высота сосуда'
 
   const sensorPosition = /^sensor\.srp\.(x|y|z)$/.exec(field)
   if (sensorPosition) {
@@ -60,7 +64,8 @@ function fieldUnit(field: string): string | null {
   return null
 }
 
-function formatValue(value: number | string, unit: string | null): string {
+function formatValue(value: number | string | null, unit: string | null): string {
+  if (value === null) return '—'
   if (typeof value === 'number') {
     return unit ? `${value.toFixed(2)} ${unit}` : value.toFixed(2)
   }
