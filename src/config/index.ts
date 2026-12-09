@@ -80,3 +80,10 @@ export const DEGRADED_BEAM_RATIO_ALERT_THRESHOLD = 0.3 // >30% of 64 beams unrel
 
 // How long an alert toast stays on screen before auto-dismissing
 export const ALERT_TOAST_DURATION_MS = 8000
+
+// "Geometry changed" alerts stay on the dashboard for this long after the event
+export const GEOMETRY_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000
+
+// Bunker journal polling and page size
+export const EVENTS_POLL_INTERVAL_MS = 30_000
+export const EVENTS_PAGE_LIMIT = 50

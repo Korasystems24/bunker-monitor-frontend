@@ -98,6 +98,25 @@ export type BuildupOut = {
 };
 
 /**
+ * BunkerEventOut
+ */
+export type BunkerEventOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Ts
+     */
+    ts: string;
+    /**
+     * Type
+     */
+    type: 'geometry_changed';
+    payload: GeometryChangedOut;
+};
+
+/**
  * BunkerOut
  */
 export type BunkerOut = {
@@ -217,6 +236,38 @@ export type GeometryAccepted = {
      * Changed
      */
     changed: boolean;
+};
+
+/**
+ * GeometryChangedOut
+ */
+export type GeometryChangedOut = {
+    /**
+     * Changes
+     */
+    changes: Array<GeometryFieldChangeOut>;
+    /**
+     * Beams Changed
+     */
+    beams_changed: number;
+};
+
+/**
+ * GeometryFieldChangeOut
+ */
+export type GeometryFieldChangeOut = {
+    /**
+     * Field
+     */
+    field: string;
+    /**
+     * Old
+     */
+    old: number | string;
+    /**
+     * New
+     */
+    new: number | string;
 };
 
 /**
@@ -1190,6 +1241,43 @@ export type GetLatestMeasurementApiV1BunkersBunkerIdMeasurementsLatestGetRespons
 };
 
 export type GetLatestMeasurementApiV1BunkersBunkerIdMeasurementsLatestGetResponse = GetLatestMeasurementApiV1BunkersBunkerIdMeasurementsLatestGetResponses[keyof GetLatestMeasurementApiV1BunkersBunkerIdMeasurementsLatestGetResponses];
+
+export type ListBunkerEventsApiV1BunkersBunkerIdEventsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Bunker Id
+         */
+        bunker_id: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/bunkers/{bunker_id}/events';
+};
+
+export type ListBunkerEventsApiV1BunkersBunkerIdEventsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListBunkerEventsApiV1BunkersBunkerIdEventsGetError = ListBunkerEventsApiV1BunkersBunkerIdEventsGetErrors[keyof ListBunkerEventsApiV1BunkersBunkerIdEventsGetErrors];
+
+export type ListBunkerEventsApiV1BunkersBunkerIdEventsGetResponses = {
+    /**
+     * Response List Bunker Events Api V1 Bunkers  Bunker Id  Events Get
+     *
+     * Successful Response
+     */
+    200: Array<BunkerEventOut>;
+};
+
+export type ListBunkerEventsApiV1BunkersBunkerIdEventsGetResponse = ListBunkerEventsApiV1BunkersBunkerIdEventsGetResponses[keyof ListBunkerEventsApiV1BunkersBunkerIdEventsGetResponses];
 
 export type ListMeasurementsApiV1BunkersBunkerIdMeasurementsGetData = {
     body?: never;

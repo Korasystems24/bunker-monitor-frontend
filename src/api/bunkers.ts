@@ -1,4 +1,5 @@
 import type {
+  BunkerEvent,
   BunkerInfo,
   BunkerGeometry,
   BunkerStats,
@@ -8,6 +9,7 @@ import type {
   MeasurementsPage,
 } from '../types'
 import { apiFetch } from './client'
+import { EVENTS_PAGE_LIMIT } from '../config'
 
 export const bunkersApi = {
   listBunkers: () => apiFetch<BunkerInfo[]>('/bunkers'),
@@ -45,4 +47,9 @@ export const bunkersApi = {
 
   getBuildup: (bunkerId: string) =>
     apiFetch<BuildupAnalysis>(`/bunkers/${encodeURIComponent(bunkerId)}/buildup`),
+
+  getEvents: (bunkerId: string, limit = EVENTS_PAGE_LIMIT) =>
+    apiFetch<BunkerEvent[]>(
+      `/bunkers/${encodeURIComponent(bunkerId)}/events?limit=${limit}`,
+    ),
 }

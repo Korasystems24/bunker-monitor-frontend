@@ -1,13 +1,23 @@
-import type { Alert, AlertSeverity, BuildupAnalysis, BunkerInfo, Health, Measurement } from '../types'
+import type {
+  Alert,
+  AlertSeverity,
+  BuildupAnalysis,
+  BunkerEvent,
+  BunkerInfo,
+  Health,
+  Measurement,
+} from '../types'
 import { parseBeam } from './parseMeasurement'
 import { severityLabel } from './buildupUtils'
-import { DEGRADED_BEAM_RATIO_ALERT_THRESHOLD } from '../config'
+import { DEGRADED_BEAM_RATIO_ALERT_THRESHOLD, GEOMETRY_ALERT_WINDOW_MS } from '../config'
 
 interface ComputeAlertsInput {
   bunkers: BunkerInfo[]
   health: Health | undefined
   measurementsByBunker: Record<string, Measurement | undefined>
   buildupByBunker: Record<string, BuildupAnalysis | undefined>
+  eventsByBunker?: Record<string, BunkerEvent[] | undefined>
+  now?: number
 }
 
 const SEVERITY_ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1 }
@@ -21,6 +31,14 @@ function buildupAlertSeverity(severity: string): AlertSeverity {
   return severity === 'low' ? 'warning' : 'critical'
 }
 
+/** Local HH:MM for an ISO-8601 UTC timestamp. */
+function formatClock(isoUtc: string): string {
+  return new Date(isoUtc).toLocaleTimeString('ru-RU', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
 /**
  * Derive the operator-facing alert list from already-fetched data. Pure and synchronous —
  * no fetching here, callers assemble the inputs from React Query results.
@@ -30,6 +48,8 @@ export function computeAlerts({
   health,
   measurementsByBunker,
   buildupByBunker,
+  eventsByBunker = {},
+  now = Date.now(),
 }: ComputeAlertsInput): Alert[] {
   const alerts: Alert[] = []
 
@@ -88,6 +108,23 @@ export function computeAlerts({
           ts: measurement.ts,
         })
       }
+    }
+
+    for (const event of eventsByBunker[bunker.id] ?? []) {
+      if (event.type !== 'geometry_changed') continue
+      const eventTs = new Date(event.ts).getTime()
+      // No lower bound: server clock may run slightly ahead of the browser's.
+      if (!(now - eventTs <= GEOMETRY_ALERT_WINDOW_MS)) continue
+
+      alerts.push({
+        id: `geometry:${bunker.id}:${event.id}`,
+        severity: 'warning',
+        category: 'geometry',
+        bunkerId: bunker.id,
+        bunkerName: bunker.name,
+        message: `Бункер «${bunker.name}»: геометрия изменилась в ${formatClock(event.ts)} — проверьте 3D-модель`,
+        ts: event.ts,
+      })
     }
   }
 

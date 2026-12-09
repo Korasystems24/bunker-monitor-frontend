@@ -1,5 +1,5 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
-import { POLL_INTERVAL_MS } from '../config'
+import { EVENTS_POLL_INTERVAL_MS, POLL_INTERVAL_MS } from '../config'
 import { bunkersApi } from './bunkers'
 import type { BunkerInfo, MeasurementSummary } from '../types'
 
@@ -11,6 +11,7 @@ const queryKeys = {
     ['bunkers', bunkerId, 'geometry', version] as const,
   health: () => ['health'] as const,
   buildup: (bunkerId: string) => ['bunkers', bunkerId, 'buildup'] as const,
+  events: (bunkerId: string) => ['bunkers', bunkerId, 'events'] as const,
 }
 
 export function useBunkers() {
@@ -68,6 +69,15 @@ export function useBuildup(bunkerId: string) {
   })
 }
 
+export function useBunkerEvents(bunkerId: string) {
+  return useQuery({
+    queryKey: queryKeys.events(bunkerId),
+    queryFn: () => bunkersApi.getEvents(bunkerId),
+    refetchInterval: EVENTS_POLL_INTERVAL_MS,
+    enabled: Boolean(bunkerId),
+  })
+}
+
 // Fetch the same per-bunker resource for every bunker at once — used by the alerts scan and
 // the multi-bunker overview screen. Shares its cache with the single-bunker hooks above (same
 // queryKey), so viewing a bunker's dashboard while its data is also polled here doesn't refetch
@@ -89,6 +99,16 @@ export function useAllBuildup(bunkers: BunkerInfo[] | undefined) {
       queryKey: queryKeys.buildup(b.id),
       queryFn: () => bunkersApi.getBuildup(b.id),
       refetchInterval: POLL_INTERVAL_MS * 10,
+    })),
+  })
+}
+
+export function useAllEvents(bunkers: BunkerInfo[] | undefined) {
+  return useQueries({
+    queries: (bunkers ?? []).map((b) => ({
+      queryKey: queryKeys.events(b.id),
+      queryFn: () => bunkersApi.getEvents(b.id),
+      refetchInterval: EVENTS_POLL_INTERVAL_MS,
     })),
   })
 }

@@ -26,6 +26,11 @@ const LEVELS_UMB01 = {
 // POST /mock/geometry-bump simulates the backend accepting a new geometry.
 let geometryVersion = '2026-11-30T00:00:00.000Z'
 
+// Bunker journal events. In-memory, newest first; POST /mock/geometry-bump appends
+// a `geometry_changed` event together with a new geometry version.
+const bunkerEvents = { 'bunker-1': [], 'bunker-2': [] }
+let nextEventId = 1
+
 const app = express()
 const PORT = 3001
 
@@ -363,6 +368,18 @@ app.post('/api/v1/debug/edge-offline', (req, res) => {
 // POST /mock/geometry-bump — simulate the backend accepting a new vessel geometry version
 app.post('/mock/geometry-bump', (_req, res) => {
   geometryVersion = new Date().toISOString()
+  for (const bunkerId of Object.keys(bunkerEvents)) {
+    bunkerEvents[bunkerId].unshift({
+      id: nextEventId++,
+      ts: geometryVersion,
+      type: 'geometry_changed',
+      payload: {
+        changes: [{ field: 'sensor.srp.x', old: 1.2, new: 0 }],
+        beams_changed: 0,
+      },
+    })
+    if (bunkerEvents[bunkerId].length > 200) bunkerEvents[bunkerId].pop()
+  }
   res.json({ geometry_version: geometryVersion })
 })
 
@@ -445,6 +462,15 @@ app.get('/api/v1/bunkers/:bunker_id/measurements', (req, res) => {
   })
 })
 
+app.get('/api/v1/bunkers/:bunker_id/events', (req, res) => {
+  const { bunker_id } = req.params
+  const list = bunkerEvents[bunker_id]
+  if (!list) return res.status(404).json({ error: 'Bunker not found' })
+
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit ?? '50', 10) || 50))
+  res.json(list.slice(0, limit))
+})
+
 app.get('/api/v1/bunkers/:bunker_id/buildup', (req, res) => {
   const { bunker_id } = req.params
   const list = history[bunker_id]
@@ -525,6 +551,7 @@ app.listen(PORT, () => {
   console.log('  GET  /api/v1/bunkers/:id/stats?period=day|week|month')
   console.log('  GET  /api/v1/bunkers/:id/geometry')
   console.log('  GET  /api/v1/bunkers/:id/buildup')
+  console.log('  GET  /api/v1/bunkers/:id/events?limit=')
   console.log('  GET  /api/v1/health')
   console.log('  POST /api/v1/debug/edge-offline  { "online": false }')
   console.log('  POST /mock/geometry-bump')

@@ -1,3 +1,11 @@
+import type {
+  BunkerEventOut,
+  GeometryChangedOut,
+  GeometryFieldChangeOut,
+} from './generated'
+
+export type { BunkerEventOut, GeometryChangedOut, GeometryFieldChangeOut } from './generated'
+
 // Known beam status flags — list is open-ended, unknown flags are allowed
 export type KnownBeamStatusFlag =
   | 'Unknown'
@@ -194,6 +202,12 @@ export interface BuildupAnalysis {
   zones: BuildupZone[]
 }
 
+// Bunker journal events. The wire types are generated from the backend contract;
+// these aliases keep the rest of the frontend on its usual manual type names.
+export type BunkerEvent = BunkerEventOut
+export type GeometryChanged = GeometryChangedOut
+export type GeometryFieldChange = GeometryFieldChangeOut
+
 // Parsed beam with status flags as array
 export interface ParsedBeam extends Beam {
   statusFlags: BeamStatusFlag[]
@@ -204,7 +218,7 @@ export interface ParsedBeam extends Beam {
 // Alerts — synthesised on the frontend from already-fetched data (health, bunkers,
 // per-bunker measurements/buildup), not a separate API resource.
 export type AlertSeverity = 'critical' | 'warning'
-export type AlertCategory = 'edge' | 'bunker' | 'buildup' | 'degradation'
+export type AlertCategory = 'edge' | 'bunker' | 'buildup' | 'degradation' | 'geometry'
 
 export interface Alert {
   // Stable across polls for the same ongoing condition — used to dedupe toasts
