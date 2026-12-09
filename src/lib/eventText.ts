@@ -1,4 +1,9 @@
-import type { GeometryChanged, GeometryFieldChange } from '../types'
+import type {
+  BunkerEvent,
+  GeometryChanged,
+  GeometryFieldChange,
+  GeometryUnsupported,
+} from '../types'
 
 const PART_LABELS: Record<string, string> = {
   bottom: 'нижняя',
@@ -72,7 +77,25 @@ export function formatGeometryChange(change: GeometryFieldChange): string {
 
 /** All geometry changes of an event payload as display lines. */
 export function formatGeometryChanges(payload: GeometryChanged): string[] {
-  return payload.changes.map(formatGeometryChange)
+  // Defensive: payload comes from the network, a newer backend may send another shape.
+  return Array.isArray(payload.changes) ? payload.changes.map(formatGeometryChange) : []
+}
+
+/** Title and detail lines for one journal event; unknown types never throw. */
+export function describeEvent(event: BunkerEvent): { title: string; lines: string[] } {
+  const payload = (event.payload ?? {}) as Partial<GeometryChanged & GeometryUnsupported>
+  if (event.type === 'geometry_changed') {
+    const lines = formatGeometryChanges(payload as GeometryChanged)
+    const beams = beamsChangedLabel(Number(payload.beams_changed ?? 0))
+    return { title: 'Геометрия бункера изменилась', lines: beams ? [...lines, beams] : lines }
+  }
+  if (event.type === 'geometry_unsupported') {
+    return {
+      title: 'Геометрию бункера не удалось принять — 3D-модель недостоверна',
+      lines: typeof payload.reason === 'string' ? [`причина: ${payload.reason}`] : [],
+    }
+  }
+  return { title: `Событие: ${String(event.type)}`, lines: [] }
 }
 
 /** Beams summary line, or null when no beams changed. */

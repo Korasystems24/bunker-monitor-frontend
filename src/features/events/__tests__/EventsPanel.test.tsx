@@ -29,4 +29,28 @@ describe('EventsPanel', () => {
     expect(screen.getByText('средняя часть, X: 2.40 м → 2.60 м')).toBeInTheDocument()
     expect(screen.getByText('лучи: изменено 2')).toBeInTheDocument()
   })
+
+  it('unsupported geometry event shows the reason', () => {
+    const event = {
+      id: 2,
+      ts: '2026-12-09T15:06:10.000Z',
+      type: 'geometry_unsupported',
+      payload: { reason: 'тип сосуда Round пока не поддерживается', had_geometry: true },
+    } as BunkerEvent
+    render(<EventsPanel events={[event]} isLoading={false} />)
+    expect(
+      screen.getByText('Геометрию бункера не удалось принять — 3D-модель недостоверна'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('причина: тип сосуда Round пока не поддерживается')).toBeInTheDocument()
+  })
+
+  it('unknown event type or payload never breaks the panel', () => {
+    const events = [
+      { id: 3, ts: '2026-12-09T15:00:00.000Z', type: 'something_new', payload: { x: 1 } },
+      { id: 4, ts: '2026-12-09T15:00:00.000Z', type: 'geometry_changed', payload: {} },
+    ] as unknown as BunkerEvent[]
+    render(<EventsPanel events={events} isLoading={false} />)
+    expect(screen.getByText('Событие: something_new')).toBeInTheDocument()
+    expect(screen.getByText('Геометрия бункера изменилась')).toBeInTheDocument()
+  })
 })

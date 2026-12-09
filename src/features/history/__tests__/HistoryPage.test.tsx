@@ -25,6 +25,7 @@ const makeBunker = (id: string, name: string): BunkerInfo => ({
   name,
   online: true,
   geometry_id: 'geo-1',
+  geometry_status: 'ok',
 })
 
 const makeStats = (): BunkerStats => ({

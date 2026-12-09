@@ -78,6 +78,21 @@ export function computeAlerts({
       })
     }
 
+    if (bunker.geometry_status === 'catalog' || bunker.geometry_status === 'problem') {
+      alerts.push({
+        id: `geometry-status:${bunker.id}`,
+        severity: 'warning',
+        category: 'geometry',
+        bunkerId: bunker.id,
+        bunkerName: bunker.name,
+        message:
+          bunker.geometry_status === 'catalog'
+            ? `Бункер «${bunker.name}»: геометрия бункера из MBR не получена — 3D-модель условная`
+            : `Бункер «${bunker.name}»: геометрия бункера изменилась и не поддерживается — 3D-модель недостоверна`,
+        ts: measurementsByBunker[bunker.id]?.ts ?? new Date(now).toISOString(),
+      })
+    }
+
     const buildup = buildupByBunker[bunker.id]
     for (const zone of buildup?.zones ?? []) {
       if (zone.severity === 'none') continue

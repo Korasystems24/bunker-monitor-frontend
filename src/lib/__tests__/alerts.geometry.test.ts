@@ -2,7 +2,13 @@ import { describe, it, expect } from 'vitest'
 import { computeAlerts } from '../alerts'
 import type { BunkerEvent, BunkerInfo } from '../../types'
 
-const bunker: BunkerInfo = { id: 'b1', name: 'Бункер 1', online: true, geometry_id: 'geom-b1' }
+const bunker: BunkerInfo = {
+  id: 'b1',
+  name: 'Бункер 1',
+  online: true,
+  geometry_id: 'geom-b1',
+  geometry_status: 'ok',
+}
 const NOW = Date.parse('2026-12-10T12:00:00.000Z')
 const HOUR = 60 * 60 * 1000
 
@@ -58,5 +64,37 @@ describe('computeAlerts — geometry changed', () => {
         buildupByBunker: {},
       }),
     ).toEqual([])
+  })
+})
+
+describe('computeAlerts — geometry status', () => {
+  const withStatus = (geometry_status: BunkerInfo['geometry_status']) =>
+    computeAlerts({
+      bunkers: [{ ...bunker, geometry_status }],
+      health: undefined,
+      measurementsByBunker: {},
+      buildupByBunker: {},
+      now: NOW,
+    })
+
+  it('ok → no alert', () => {
+    expect(withStatus('ok')).toEqual([])
+  })
+
+  it('catalog → warning about conditional model', () => {
+    const alerts = withStatus('catalog')
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]).toMatchObject({
+      id: 'geometry-status:b1',
+      severity: 'warning',
+      category: 'geometry',
+    })
+    expect(alerts[0].message).toContain('3D-модель условная')
+  })
+
+  it('problem → warning about unreliable model', () => {
+    const alerts = withStatus('problem')
+    expect(alerts.map((a) => a.id)).toEqual(['geometry-status:b1'])
+    expect(alerts[0].message).toContain('3D-модель недостоверна')
   })
 })

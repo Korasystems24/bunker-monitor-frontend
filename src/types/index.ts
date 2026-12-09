@@ -2,6 +2,7 @@ import type {
   BunkerEventOut,
   GeometryChangedOut,
   GeometryFieldChangeOut,
+  GeometryUnsupportedOut,
 } from './generated'
 
 export type { BunkerEventOut, GeometryChangedOut, GeometryFieldChangeOut } from './generated'
@@ -78,6 +79,9 @@ export interface BunkerInfo {
   name: string
   online: boolean
   geometry_id: string
+  // ok — geometry from the radar config; catalog — fallback shape, never received;
+  // problem — the latest geometry could not be accepted.
+  geometry_status: 'ok' | 'catalog' | 'problem'
 }
 
 export interface BunkerStats {
@@ -162,6 +166,8 @@ export interface BunkerGeometry {
   beams: BeamGeometryPoint[]
   // 'mbr' — geometry from the sensor config; 'catalog' — fallback catalog geometry.
   source?: 'mbr' | 'catalog'
+  // Current geometry problem; absent when there is none.
+  problem?: string | null
 }
 
 export interface EdgeNode {
@@ -207,6 +213,7 @@ export interface BuildupAnalysis {
 export type BunkerEvent = BunkerEventOut
 export type GeometryChanged = GeometryChangedOut
 export type GeometryFieldChange = GeometryFieldChangeOut
+export type GeometryUnsupported = GeometryUnsupportedOut
 
 // Parsed beam with status flags as array
 export interface ParsedBeam extends Beam {

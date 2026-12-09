@@ -1,6 +1,6 @@
 import type { BunkerEvent } from '../../types'
 import { formatTimestamp } from '../../lib/formatters'
-import { beamsChangedLabel, formatGeometryChanges } from '../../lib/eventText'
+import { describeEvent } from '../../lib/eventText'
 import { Skeleton } from '../../components/Skeleton'
 
 interface EventsPanelProps {
@@ -28,26 +28,23 @@ export function EventsPanel({ events, isLoading }: EventsPanelProps) {
         ) : (
           <ul className="divide-y divide-surface-3">
             {list.map((event) => {
-              const changes = formatGeometryChanges(event.payload)
-              const beams = beamsChangedLabel(event.payload.beams_changed)
+              const { title, lines } = describeEvent(event)
               return (
                 <li key={event.id} className="px-2 py-2">
                   <div className="flex flex-wrap items-baseline gap-3">
                     <span className="font-mono text-xs tabular-nums text-slate-500">
                       {formatTimestamp(event.ts)}
                     </span>
-                    <span className="text-sm text-slate-200">Геометрия бункера изменилась</span>
+                    <span className="text-sm text-slate-200">{title}</span>
                   </div>
 
-                  {changes.length > 0 && (
+                  {lines.length > 0 && (
                     <ul className="mt-1 flex flex-col gap-0.5 pl-4 text-xs text-slate-400">
-                      {changes.map((line, index) => (
+                      {lines.map((line, index) => (
                         <li key={`${event.id}-${index}`}>{line}</li>
                       ))}
                     </ul>
                   )}
-
-                  {beams && <p className="mt-1 pl-4 text-xs text-slate-500">{beams}</p>}
                 </li>
               )
             })}

@@ -112,8 +112,11 @@ export type BunkerEventOut = {
     /**
      * Type
      */
-    type: 'geometry_changed';
-    payload: GeometryChangedOut;
+    type: 'geometry_changed' | 'geometry_unsupported';
+    /**
+     * Payload
+     */
+    payload: GeometryChangedOut | GeometryUnsupportedOut;
 };
 
 /**
@@ -136,6 +139,10 @@ export type BunkerOut = {
      * Geometry Id
      */
     geometry_id: string;
+    /**
+     * Geometry Status
+     */
+    geometry_status: 'ok' | 'catalog' | 'problem';
 };
 
 /**
@@ -271,6 +278,22 @@ export type GeometryFieldChangeOut = {
 };
 
 /**
+ * GeometryProblemRequest
+ *
+ * Сообщение edge, что геометрию бункера принять не удалось.
+ */
+export type GeometryProblemRequest = {
+    /**
+     * Bunker Id
+     */
+    bunker_id: string;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
  * GeometryRequest
  */
 export type GeometryRequest = {
@@ -353,6 +376,20 @@ export type GeometryRequest = {
         MbrBeamIn,
         MbrBeamIn
     ];
+};
+
+/**
+ * GeometryUnsupportedOut
+ */
+export type GeometryUnsupportedOut = {
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Had Geometry
+     */
+    had_geometry: boolean;
 };
 
 /**
@@ -1159,6 +1196,37 @@ export type PostGeometryApiV1GeometryPostResponses = {
 };
 
 export type PostGeometryApiV1GeometryPostResponse = PostGeometryApiV1GeometryPostResponses[keyof PostGeometryApiV1GeometryPostResponses];
+
+export type PostGeometryProblemApiV1GeometryProblemPostData = {
+    body: GeometryProblemRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/geometry/problem';
+};
+
+export type PostGeometryProblemApiV1GeometryProblemPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostGeometryProblemApiV1GeometryProblemPostError = PostGeometryProblemApiV1GeometryProblemPostErrors[keyof PostGeometryProblemApiV1GeometryProblemPostErrors];
+
+export type PostGeometryProblemApiV1GeometryProblemPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: GeometryAccepted;
+};
+
+export type PostGeometryProblemApiV1GeometryProblemPostResponse = PostGeometryProblemApiV1GeometryProblemPostResponses[keyof PostGeometryProblemApiV1GeometryProblemPostResponses];
 
 export type ListBunkersApiV1BunkersGetData = {
     body?: never;

@@ -31,6 +31,19 @@ let geometryVersion = '2026-11-30T00:00:00.000Z'
 const bunkerEvents = { 'bunker-1': [], 'bunker-2': [] }
 let nextEventId = 1
 
+// Geometry problem per bunker (reason string), set/cleared via POST /mock/geometry-problem.
+// While set, /geometry carries `problem` and /bunkers reports geometry_status 'problem'.
+const geometryProblems = {}
+
+function hasMbrGeometry(bunkerId) {
+  return bunkerId === 'bunker-1'
+}
+
+function geometryStatus(bunkerId) {
+  if (geometryProblems[bunkerId]) return 'problem'
+  return hasMbrGeometry(bunkerId) ? 'ok' : 'catalog'
+}
+
 const app = express()
 const PORT = 3001
 
@@ -134,6 +147,7 @@ function buildGeometry(bunkerId) {
     shape,
     sensor: sensorForBunker(bunkerId, shape),
     beams,
+    source: 'catalog',
   }
 }
 
@@ -383,6 +397,37 @@ app.post('/mock/geometry-bump', (_req, res) => {
   res.json({ geometry_version: geometryVersion })
 })
 
+// POST /mock/geometry-problem — set or clear a bunker geometry problem.
+// Body: { bunker_id?, reason? }. A reason sets the problem and appends a
+// `geometry_unsupported` event; no reason clears it. Both change geometry_version,
+// so an open dashboard refetches /geometry without a reload.
+app.post('/mock/geometry-problem', (req, res) => {
+  const bunkerId = req.body?.bunker_id ?? 'bunker-1'
+  if (!bunkerEvents[bunkerId]) return res.status(404).json({ error: 'Bunker not found' })
+
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : ''
+  geometryVersion = new Date().toISOString()
+
+  if (reason) {
+    geometryProblems[bunkerId] = reason
+    bunkerEvents[bunkerId].unshift({
+      id: nextEventId++,
+      ts: geometryVersion,
+      type: 'geometry_unsupported',
+      payload: { reason, had_geometry: hasMbrGeometry(bunkerId) },
+    })
+    if (bunkerEvents[bunkerId].length > 200) bunkerEvents[bunkerId].pop()
+  } else {
+    delete geometryProblems[bunkerId]
+  }
+
+  res.json({
+    geometry_status: geometryStatus(bunkerId),
+    problem: geometryProblems[bunkerId] ?? null,
+    geometry_version: geometryVersion,
+  })
+})
+
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
 app.get('/api/v1/health', (_req, res) => {
@@ -402,15 +447,31 @@ app.get('/api/v1/health', (_req, res) => {
 
 app.get('/api/v1/bunkers', (_req, res) => {
   res.json([
-    { id: 'bunker-1', name: 'Бункер №1', online: edgeOnline, geometry_id: 'geom-bunker-1' },
-    { id: 'bunker-2', name: 'Бункер №2', online: edgeOnline, geometry_id: 'geom-bunker-2' },
+    {
+      id: 'bunker-1',
+      name: 'Бункер №1',
+      online: edgeOnline,
+      geometry_id: 'geom-bunker-1',
+      geometry_status: geometryStatus('bunker-1'),
+    },
+    {
+      id: 'bunker-2',
+      name: 'Бункер №2',
+      online: edgeOnline,
+      geometry_id: 'geom-bunker-2',
+      geometry_status: geometryStatus('bunker-2'),
+    },
   ])
 })
 
 app.get('/api/v1/bunkers/:bunker_id/geometry', (req, res) => {
-  if (req.params.bunker_id === 'bunker-1') return res.json(GEOMETRY_UMB01)
-  const geom = buildGeometry(req.params.bunker_id)
-  res.json(geom)
+  const { bunker_id } = req.params
+  const problem = geometryProblems[bunker_id]
+  if (bunker_id === 'bunker-1') {
+    return res.json(problem ? { ...GEOMETRY_UMB01, problem } : GEOMETRY_UMB01)
+  }
+  const geom = buildGeometry(bunker_id)
+  res.json(problem ? { ...geom, problem } : geom)
 })
 
 app.get('/api/v1/bunkers/:bunker_id/measurements/latest', (req, res) => {
@@ -555,4 +616,5 @@ app.listen(PORT, () => {
   console.log('  GET  /api/v1/health')
   console.log('  POST /api/v1/debug/edge-offline  { "online": false }')
   console.log('  POST /mock/geometry-bump')
+  console.log('  POST /mock/geometry-problem  { bunker_id?, reason? }')
 })

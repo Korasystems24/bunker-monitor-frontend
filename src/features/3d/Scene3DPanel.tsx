@@ -5,6 +5,7 @@ import type { BunkerGeometry, Measurement } from '../../types'
 import { hasDisplayHeight, parseBeam } from '../../lib/parseMeasurement'
 import { computeHeightRange } from '../../lib/colorScale'
 import { maxShapeHorizontalExtent } from '../../lib/geometryUtils'
+import { geometryWarning } from '../../lib/geometryWarning'
 import { FALLBACK_BUNKER_SHAPE, FALLBACK_SENSOR } from '../../config'
 import { BunkerShape } from './BunkerShape'
 import { OreSurface } from './OreSurface'
@@ -36,7 +37,9 @@ export function Scene3DPanel({
 
   const shape = geometry?.shape ?? FALLBACK_BUNKER_SHAPE
   const sensor = geometry?.sensor ?? FALLBACK_SENSOR
-  const surface = measurement?.surface ?? null
+  // Ore surface is hidden when the model cannot be trusted: it would look reliable.
+  const warning = geometryWarning(geometry)
+  const surface = warning ? null : (measurement?.surface ?? null)
   // Шкала цвета — 5…95-й перцентили узлов, одна для поверхности, меток и легенды.
   const colorRange = useMemo(
     () => (surface ? surfaceColorRange(surface, shape) : null),
@@ -67,6 +70,15 @@ export function Scene3DPanel({
         )}
       </div>
 
+      {warning && (
+        <div className="shrink-0 border-b border-amber-800/50 bg-amber-900/30 px-4 py-2 text-amber-200">
+          <p className="text-sm">{warning}</p>
+          {geometry?.problem && (
+            <p className="mt-0.5 text-xs text-amber-300/80">{geometry.problem}</p>
+          )}
+        </div>
+      )}
+
       <div className="relative min-h-0 flex-1">
         {isLoading && parsedBeams.length === 0 ? (
           <div className="h-full p-4">
@@ -90,11 +102,13 @@ export function Scene3DPanel({
                 переходят в правые оси three.js без зеркала. Подписи — DOM (Html), не отражаются. */}
             <group scale={BUNKER_TO_WORLD_SCALE}>
               <BunkerShape shape={shape} />
-              <OreSurface
-                surface={surface}
-                shape={shape}
-                avgLevel={measurement?.avg_level ?? null}
-              />
+              {!warning && (
+                <OreSurface
+                  surface={surface}
+                  shape={shape}
+                  avgLevel={measurement?.avg_level ?? null}
+                />
+              )}
               <BeamMarkers
                 beams={parsedBeams}
                 geometry={geometry}

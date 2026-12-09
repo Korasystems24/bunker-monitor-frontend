@@ -7,6 +7,7 @@ const makeBunker = (id: string, name: string, online = true): BunkerInfo => ({
   name,
   online,
   geometry_id: `geom-${id}`,
+  geometry_status: 'ok',
 })
 
 const makeBeam = (beam_name: string, height: number, status = ''): Beam => ({
