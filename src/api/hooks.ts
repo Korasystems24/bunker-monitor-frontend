@@ -69,15 +69,6 @@ export function useBuildup(bunkerId: string) {
   })
 }
 
-export function useBunkerEvents(bunkerId: string) {
-  return useQuery({
-    queryKey: queryKeys.events(bunkerId),
-    queryFn: () => bunkersApi.getEvents(bunkerId),
-    refetchInterval: EVENTS_POLL_INTERVAL_MS,
-    enabled: Boolean(bunkerId),
-  })
-}
-
 // Fetch the same per-bunker resource for every bunker at once — used by the alerts scan and
 // the multi-bunker overview screen. Shares its cache with the single-bunker hooks above (same
 // queryKey), so viewing a bunker's dashboard while its data is also polled here doesn't refetch

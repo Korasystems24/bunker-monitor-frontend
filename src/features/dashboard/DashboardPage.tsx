@@ -1,12 +1,11 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { useBunkers, useLatestMeasurement, useGeometry, useBuildup, useBunkerEvents } from '../../api/hooks'
+import { useBunkers, useLatestMeasurement, useGeometry, useBuildup } from '../../api/hooks'
 import { VesselPanel } from './VesselPanel'
 import { BeamTablePanel } from './BeamTablePanel'
 import { RadialGridPanel } from './RadialGridPanel'
 import { BeamHealthBar } from './BeamHealthBar'
 import { BuildupPanel } from './BuildupPanel'
-import { EventsPanel } from '../events/EventsPanel'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { Skeleton } from '../../components/Skeleton'
 import { detectBuildupExceptDisabled } from '../../lib/detectBuildup'
@@ -47,7 +46,6 @@ export function DashboardPage() {
 
   const { data: geometry } = useGeometry(activeBunkerId, measurement?.geometry_version)
   const { data: buildup, isLoading: buildupLoading } = useBuildup(activeBunkerId)
-  const { data: events, isLoading: eventsLoading } = useBunkerEvents(activeBunkerId)
 
   const displayedBuildup = useMemo(() => {
     if (!buildup) return undefined
@@ -151,10 +149,6 @@ export function DashboardPage() {
           isLoading={buildupLoading}
           countsAllExceptDisabled={showAllExceptDisabled}
         />
-      )}
-
-      {activeBunkerId && (
-        <EventsPanel events={events} isLoading={eventsLoading} />
       )}
     </div>
   )

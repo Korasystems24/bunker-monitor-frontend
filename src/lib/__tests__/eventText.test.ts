@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { beamsChangedLabel, formatGeometryChange, geometryFieldLabel } from '../eventText'
+import {
+  beamsChangedLabel,
+  formatGeometryChange,
+  geometryChangeSummary,
+  geometryFieldLabel,
+} from '../eventText'
+import type { GeometryChanged } from '../../types'
 
 describe('geometryFieldLabel', () => {
   it.each([
@@ -63,5 +69,66 @@ describe('shape change fields', () => {
     ['dimensions.height', 'высота сосуда'],
   ])('%s → %s', (field, label) => {
     expect(geometryFieldLabel(field)).toBe(label)
+  })
+})
+
+describe('geometryChangeSummary', () => {
+  const change = (field: string, old: number | string, next: number | string) => ({
+    field,
+    old,
+    new: next,
+  })
+
+  it('one field', () => {
+    expect(
+      geometryChangeSummary({ changes: [change('sensor.srp.x', 1.2, 0)], beams_changed: 0 }),
+    ).toBe('положение датчика, X: 1.20 м → 0.00 м')
+  })
+
+  it('field and beams', () => {
+    expect(
+      geometryChangeSummary({
+        changes: [change('vessel_type', 'Rectangular', 'Round')],
+        beams_changed: 50,
+      }),
+    ).toBe('форма сосуда: Rectangular → Round; лучи: изменено 50')
+  })
+
+  it('more than 3 items → first 3 and a tail count', () => {
+    const summary = geometryChangeSummary({
+      changes: [
+        change('sensor.srp.x', 1, 2),
+        change('sensor.srp.y', 1, 2),
+        change('sensor.srp.z', 1, 2),
+        change('sensor.alfa', 1, 2),
+      ],
+      beams_changed: 3,
+    })
+    expect(summary.split('; ')).toHaveLength(4)
+    expect(summary).toMatch(/^положение датчика, X: .*; и ещё 2$/)
+  })
+
+  it('shape change → only the shape and beams, dimensions dropped', () => {
+    expect(
+      geometryChangeSummary({
+        changes: [
+          change('vessel_type', 'Rectangular', 'Round'),
+          change('dimensions.bottom_x', 1.8, null as unknown as number),
+          change('dimensions.bottom_y', 2.4, null as unknown as number),
+          change('dimensions.middle_x', 2.4, null as unknown as number),
+        ],
+        beams_changed: 50,
+      }),
+    ).toBe('форма сосуда: Rectangular → Round; лучи: изменено 50')
+  })
+
+  it('beams only', () => {
+    expect(geometryChangeSummary({ changes: [], beams_changed: 7 })).toBe('лучи: изменено 7')
+  })
+
+  it('empty or broken payload → empty string', () => {
+    expect(geometryChangeSummary({ changes: [], beams_changed: 0 })).toBe('')
+    expect(geometryChangeSummary({} as GeometryChanged)).toBe('')
+    expect(geometryChangeSummary(null as unknown as GeometryChanged)).toBe('')
   })
 })

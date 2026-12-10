@@ -1,9 +1,4 @@
-import type {
-  BunkerEvent,
-  GeometryChanged,
-  GeometryFieldChange,
-  GeometryUnsupported,
-} from '../types'
+import type { GeometryChanged, GeometryFieldChange } from '../types'
 
 const PART_LABELS: Record<string, string> = {
   bottom: 'нижняя',
@@ -86,21 +81,33 @@ export function formatGeometryChanges(payload: GeometryChanged): string[] {
   return Array.isArray(payload.changes) ? payload.changes.map(formatGeometryChange) : []
 }
 
-/** Title and detail lines for one journal event; unknown types never throw. */
-export function describeEvent(event: BunkerEvent): { title: string; lines: string[] } {
-  const payload = (event.payload ?? {}) as Partial<GeometryChanged & GeometryUnsupported>
-  if (event.type === 'geometry_changed') {
-    const lines = formatGeometryChanges(payload as GeometryChanged)
-    const beams = beamsChangedLabel(Number(payload.beams_changed ?? 0))
-    return { title: 'Геометрия бункера изменилась', lines: beams ? [...lines, beams] : lines }
-  }
-  if (event.type === 'geometry_unsupported') {
-    return {
-      title: 'Геометрию бункера не удалось принять — 3D-модель недостоверна',
-      lines: typeof payload.reason === 'string' ? [`причина: ${payload.reason}`] : [],
-    }
-  }
-  return { title: `Событие: ${String(event.type)}`, lines: [] }
+/**
+ * One-line summary of a `geometry_changed` payload for an alert message: the first `maxItems`
+ * changes, then the beams line, with a tail count when there are more. Empty string when there
+ * is nothing to show. The payload comes from the network, so a newer backend may send another
+ * shape — a missing `changes` or `beams_changed` never throws.
+ *
+ * A `vessel_type` change replaces the shape itself, so when one is present the summary shows
+ * only that change and the beams line: dimension diffs of the old shape would be misleading
+ * next to it, therefore they are neither listed nor counted in the tail.
+ */
+export function geometryChangeSummary(payload: GeometryChanged, maxItems = 3): string {
+  const safe = (payload ?? {}) as Partial<GeometryChanged>
+  const changes = Array.isArray(safe.changes) ? safe.changes : []
+  const vesselTypeChanges = changes.filter((change) => change.field === 'vessel_type')
+  const lines =
+    vesselTypeChanges.length > 0
+      ? vesselTypeChanges.map(formatGeometryChange)
+      : formatGeometryChanges(safe as GeometryChanged)
+  const beams = beamsChangedLabel(Number(safe.beams_changed ?? 0))
+  const all = beams ? [...lines, beams] : lines
+  if (all.length === 0) return ''
+
+  const shown = all.slice(0, maxItems)
+  const head = shown.join('; ')
+  const rest = all.length - shown.length
+  if (rest <= 0) return head
+  return head ? `${head}; и ещё ${rest}` : `и ещё ${rest}`
 }
 
 /** Beams summary line, or null when no beams changed. */

@@ -4,11 +4,13 @@ import type {
   BuildupAnalysis,
   BunkerEvent,
   BunkerInfo,
+  GeometryChanged,
   Health,
   Measurement,
 } from '../types'
 import { parseBeam } from './parseMeasurement'
 import { severityLabel } from './buildupUtils'
+import { geometryChangeSummary } from './eventText'
 import { DEGRADED_BEAM_RATIO_ALERT_THRESHOLD, GEOMETRY_ALERT_WINDOW_MS } from '../config'
 
 interface ComputeAlertsInput {
@@ -131,13 +133,18 @@ export function computeAlerts({
       // No lower bound: server clock may run slightly ahead of the browser's.
       if (!(now - eventTs <= GEOMETRY_ALERT_WINDOW_MS)) continue
 
+      const summary = geometryChangeSummary(event.payload as GeometryChanged)
+      const clock = formatClock(event.ts)
+
       alerts.push({
         id: `geometry:${bunker.id}:${event.id}`,
         severity: 'warning',
         category: 'geometry',
         bunkerId: bunker.id,
         bunkerName: bunker.name,
-        message: `Бункер «${bunker.name}»: геометрия изменилась в ${formatClock(event.ts)} — проверьте 3D-модель`,
+        message: summary
+          ? `Бункер «${bunker.name}»: геометрия изменилась в ${clock} — ${summary}. Проверьте 3D-модель`
+          : `Бункер «${bunker.name}»: геометрия изменилась в ${clock} — проверьте 3D-модель`,
         ts: event.ts,
       })
     }

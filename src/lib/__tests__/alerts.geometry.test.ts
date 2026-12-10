@@ -12,11 +12,18 @@ const bunker: BunkerInfo = {
 const NOW = Date.parse('2026-12-10T12:00:00.000Z')
 const HOUR = 60 * 60 * 1000
 
-const event = (id: number, ageMs: number): BunkerEvent => ({
+const event = (
+  id: number,
+  ageMs: number,
+  payload: BunkerEvent['payload'] = {
+    changes: [{ field: 'sensor.srp.x', old: 1.2, new: 0 }],
+    beams_changed: 0,
+  },
+): BunkerEvent => ({
   id,
   ts: new Date(NOW - ageMs).toISOString(),
   type: 'geometry_changed',
-  payload: { changes: [{ field: 'sensor.srp.x', old: 1.2, new: 0 }], beams_changed: 0 },
+  payload,
 })
 
 const alertsFor = (events: BunkerEvent[]) =>
@@ -40,6 +47,24 @@ describe('computeAlerts — geometry changed', () => {
       bunkerId: 'b1',
     })
     expect(alerts[0].message).toContain('Бункер «Бункер 1»: геометрия изменилась в')
+  })
+
+  it('message carries the change summary', () => {
+    const alerts = alertsFor([
+      event(10, HOUR, {
+        changes: [{ field: 'vessel_type', old: 'Rectangular', new: 'Round' }],
+        beams_changed: 50,
+      }),
+    ])
+    expect(alerts[0].message).toMatch(
+      /геометрия изменилась в \d\d:\d\d — форма сосуда: Rectangular → Round; лучи: изменено 50\. Проверьте 3D-модель$/,
+    )
+  })
+
+  it('empty summary → old message', () => {
+    const alerts = alertsFor([event(11, HOUR, { changes: [], beams_changed: 0 })])
+    expect(alerts[0].message).toMatch(/геометрия изменилась в \d\d:\d\d — проверьте 3D-модель$/)
+    expect(alerts[0].id).toBe('geometry:b1:11')
   })
 
   it('25 h old event → no alert', () => {
