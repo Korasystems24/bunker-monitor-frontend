@@ -3,3 +3,8 @@ dist
 dist-ssr
 .git
 mock-server
+
+# Локальные .env не должны попасть в build-контекст: vite запекает их значения в бандл.
+.env
+.env.*
+!.env.example

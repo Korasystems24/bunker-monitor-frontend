@@ -1,17 +1,27 @@
+# Production-сборка (Vite build) в контейнере nginx; /api/ nginx проксирует на backend.
+# Dev-режим с HMR — это `npm run dev` на хосте, в Docker его не поднимаем.
 name: bunker-monitor
 
 services:
   frontend:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
+        VITE_POLL_INTERVAL_MS: ${VITE_POLL_INTERVAL_MS:-1500}
+        VITE_MOCK_MODE: ${VITE_MOCK_MODE:-false}
     restart: unless-stopped
     ports:
-      - '${FRONTEND_PORT:-5173}:5173'
-    env_file:
-      - .env
+      - '${FRONTEND_PORT:-5173}:80'
     environment:
-      VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://host.docker.internal:8000}
-    extra_hosts:
-      - 'host.docker.internal:host-gateway'
-    volumes:
-      - .:/app
-      - /app/node_modules
+      API_UPSTREAM: ${API_UPSTREAM:-api:8000}
+    networks:
+      - default
+      - backend
+
+# Фронт подключается к docker-сети backend-проекта (backend поднимается своим
+# docker compose). Без этой сети compose скажет, что её нет.
+networks:
+  backend:
+    external: true
+    name: ${BACKEND_NETWORK:-bunker_default}

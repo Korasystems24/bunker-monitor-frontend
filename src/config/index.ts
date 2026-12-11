@@ -1,13 +1,28 @@
-// API base URL includes the version prefix; API methods append only resource paths.
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
-).replace(/\/+$/, '')
+// Resolves the base URL actually used for API requests (trailing slashes removed).
+// - dev + full URL: only its path is used — Vite proxies it to the backend, so the
+//   browser stays on the dev server origin and no CORS applies;
+// - relative path: used as is — in dev Vite proxies it, in production nginx proxies
+//   it from the same origin;
+// - full URL in production: called directly.
+export function apiRequestBaseUrl(baseUrl: string, isDev: boolean): string {
+  const normalized = baseUrl.replace(/\/+$/, '')
+  if (isDev && /^https?:\/\//i.test(normalized)) {
+    return new URL(normalized).pathname.replace(/\/+$/, '')
+  }
+  return normalized
+}
 
-// In development Vite proxies the API path to avoid browser CORS restrictions.
-// Production builds call the configured backend URL directly.
-export const API_REQUEST_BASE_URL = import.meta.env.DEV
-  ? new URL(API_BASE_URL).pathname.replace(/\/+$/, '')
-  : API_BASE_URL
+// API base URL includes the version prefix; API methods append only resource paths.
+// Relative by default: one build works on any host, /api/ is proxied (vite in dev, nginx
+// in production). A full URL (http(s)://host/api/v1) is still supported.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+
+// Dev: Vite proxy. Prod: a relative path keeps the same origin — nginx proxies /api/ to
+// the backend; a full URL is requested directly.
+export const API_REQUEST_BASE_URL = apiRequestBaseUrl(
+  API_BASE_URL,
+  import.meta.env.DEV,
+)
 
 export const POLL_INTERVAL_MS = Number(import.meta.env.VITE_POLL_INTERVAL_MS ?? 1500)
 

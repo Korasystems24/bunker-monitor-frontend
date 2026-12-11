@@ -112,25 +112,45 @@ VITE_MOCK_MODE=false
 Контракт API описан ниже в разделе «API».
 
 В development-режиме запросы идут через same-origin Vite proxy, поэтому локальный frontend
-работает даже если backend не разрешает CORS для `http://localhost:5173`. Для production-сборки
-backend или внешний reverse proxy должен разрешать origin развернутого frontend.
+работает даже если backend не разрешает CORS для `http://localhost:5173`. Production-сборка
+в Docker отдаётся nginx, который проксирует `/api/` с того же origin — при относительном
+`VITE_API_BASE_URL=/api/v1` CORS не нужен. Если задать полный URL backend, CORS должен
+разрешать origin развёрнутого frontend.
 
 ## Запуск через Docker Compose
 
-Альтернатива ручному запуску frontend; реальный backend должен быть доступен на host-порту 8000.
+Поднимает production-сборку фронтенда (Vite build) в контейнере nginx; `/api/` nginx
+проксирует на backend. Dev-сервер с HMR (`npm run dev`) в Docker не поднимается.
 
 ```bash
-cp .env.example .env   # при необходимости поменять порты/VITE_API_BASE_URL
-docker compose up --build
+cp .env.example .env
+docker compose up -d --build
+# → http://localhost:5173 (FRONTEND_PORT)
 ```
 
-Поднимает контейнер `frontend` (Vite dev-сервер с HMR, исходники смонтированы с хоста).
-Vite проксирует `/api/v1` на backend через `host.docker.internal:8000`. Для backend на другом
-адресе задайте server-side target:
+Исходники и `node_modules` внутрь образа не монтируются — сервисы собираются из текущих
+исходников. После `git pull` обновление — та же команда:
+
+```bash
+docker compose up -d --build
+```
+
+Backend должен быть поднят своим `docker compose` — фронт подключается к его docker-сети
+(`BACKEND_NETWORK`, по умолчанию `bunker_default`). nginx ходит в backend по `API_UPSTREAM`
+(хост:порт, по умолчанию `api:8000` — имя сервиса в этой сети) и переразрешает адрес через
+docker DNS, поэтому перезапуск или пересоздание контейнера backend фронт не ломает.
+
+Если backend не в docker, укажите в `.env` адрес хоста:
 
 ```
-VITE_API_PROXY_TARGET=http://<адрес-backend>:8000
+API_UPSTREAM=172.17.0.1:8000
 ```
+
+Имя docker-сети backend-проекта, если оно отличается от `bunker_default`, задайте через
+`BACKEND_NETWORK`.
+
+**Не выставляйте dev-сервер vite (`npm run dev`) в интернет** — он предназначен только
+для локальной разработки.
 
 ### Зарезервированные порты проекта
 
@@ -138,7 +158,7 @@ VITE_API_PROXY_TARGET=http://<адрес-backend>:8000
 
 | Сервис | Порт (host) | Переменная |
 |--------|------------|-----------|
-| Frontend (Vite dev) | `5173` | `FRONTEND_PORT` |
+| Frontend (nginx) | `5173` | `FRONTEND_PORT` |
 | FastAPI backend | `8000` | — (отдельный репозиторий) |
 
 При конфликте с другим проектом поменяйте `FRONTEND_PORT` в `.env`.
@@ -147,11 +167,13 @@ VITE_API_PROXY_TARGET=http://<адрес-backend>:8000
 
 | Переменная | По умолчанию | Описание |
 |-----------|-------------|---------|
-| `VITE_API_BASE_URL` | `http://localhost:8000/api/v1` | URL backend с версионным префиксом |
-| `VITE_API_PROXY_TARGET` | URL из `VITE_API_BASE_URL` | Target Vite proxy; нужен отдельно только внутри Docker или при нестандартной сети |
+| `VITE_API_BASE_URL` | `/api/v1` | Адрес backend с версионным префиксом; по умолчанию относительный (`/api/` проксирует vite в dev или nginx в Docker) |
+| `VITE_API_PROXY_TARGET` | `http://localhost:8000` | Target Vite proxy, только для `npm run dev` (мок фронта — `http://localhost:3001`) |
 | `VITE_POLL_INTERVAL_MS` | `1500` | Интервал опроса live-данных (мс) |
 | `VITE_MOCK_MODE` | `false` | Показывать индикатор MOCK в статус-баре |
 | `FRONTEND_PORT` | `5173` | Host-порт контейнера `frontend` в Docker Compose |
+| `API_UPSTREAM` | `api:8000` | Хост:порт backend, куда nginx в Docker проксирует `/api/`; адрес переразрешается, перезапуск backend фронт не ломает |
+| `BACKEND_NETWORK` | `bunker_default` | Имя внешней docker-сети backend-проекта, к которой подключается `frontend` |
 
 ## API
 
