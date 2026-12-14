@@ -45,7 +45,7 @@ const SENSOR_STATUS_TEXT: Record<number, string> = {
  * Operator-facing text for a non-zero sensor status. 1–3 are Limaco codes, 98/99 come from
  * edgepc; anything else unrecognised gets a generic message rather than being ignored.
  */
-function sensorStatusText(code: number): string {
+export function sensorStatusText(code: number): string {
   return SENSOR_STATUS_TEXT[code] ?? 'нет данных от радара'
 }
 

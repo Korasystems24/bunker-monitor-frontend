@@ -117,6 +117,8 @@ export interface BunkerStats {
     max_level: number | null
     mass: number | null
     volume: number | null
+    // Fault code of the hour (>= 1 — sensor fault), null/absent — no fault.
+    sensor_status?: number | null
   }>
 }
 
