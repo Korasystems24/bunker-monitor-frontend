@@ -69,6 +69,9 @@ export interface Measurement {
   // Version of the vessel geometry this measurement was computed with; null when the
   // backend has no sensor geometry and uses catalog data.
   geometry_version: string | null
+  // Sensor status: 0 ok, 1–3 Limaco faults, 98/99 edgepc codes; null — old edgepc,
+  // status unknown, treated as ok.
+  sensor_status: number | null
 }
 
 // Paginated /measurements items intentionally omit beams in the real backend.
@@ -80,6 +83,9 @@ export interface MeasurementSummary {
   max_level: number | null
   mass: number | null
   volume: number | null
+  // Sensor status: 0 ok, 1–3 Limaco faults, 98/99 edgepc codes; null — old edgepc,
+  // status unknown, treated as ok.
+  sensor_status: number | null
 }
 
 export interface MeasurementsPage {
@@ -253,7 +259,7 @@ export interface ParsedBeam extends Beam {
 // Alerts — synthesised on the frontend from already-fetched data (health, bunkers,
 // per-bunker measurements/buildup), not a separate API resource.
 export type AlertSeverity = 'critical' | 'warning'
-export type AlertCategory = 'edge' | 'bunker' | 'buildup' | 'degradation' | 'geometry'
+export type AlertCategory = 'edge' | 'bunker' | 'buildup' | 'degradation' | 'geometry' | 'sensor'
 
 export interface Alert {
   // Stable across polls for the same ongoing condition — used to dedupe toasts

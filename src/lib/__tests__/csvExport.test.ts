@@ -13,6 +13,7 @@ const makeMeasurement = (overrides: Partial<Measurement> = {}): Measurement => (
   beams: [],
   surface: null,
   geometry_version: null,
+  sensor_status: null,
   ...overrides,
 })
 

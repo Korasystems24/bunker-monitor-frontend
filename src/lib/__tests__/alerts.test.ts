@@ -27,6 +27,7 @@ const makeMeasurement = (beams: Beam[], ts = '2026-06-22T10:00:00.000Z'): Measur
   beams,
   surface: null,
   geometry_version: null,
+  sensor_status: null,
 })
 
 const makeBuildup = (

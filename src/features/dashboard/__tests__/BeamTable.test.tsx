@@ -72,6 +72,7 @@ describe('BeamTablePanel', () => {
       beams: beams.map(({ beam_name, height, status }) => ({ beam_name, height, status })),
       surface: null,
       geometry_version: null,
+      sensor_status: null,
     }
 
     render(

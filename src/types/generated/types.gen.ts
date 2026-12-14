@@ -539,6 +539,10 @@ export type LatestMeasurementOut = {
      */
     mass?: number | null;
     /**
+     * Sensor Status
+     */
+    sensor_status?: number | null;
+    /**
      * Beams
      */
     beams: Array<BeamReadingOut>;
@@ -743,6 +747,10 @@ export type MeasurementOut = {
      * Mass
      */
     mass?: number | null;
+    /**
+     * Sensor Status
+     */
+    sensor_status?: number | null;
 };
 
 /**
@@ -965,6 +973,10 @@ export type TelemetryPacketIn = {
      * Volume
      */
     volume?: number | null;
+    /**
+     * Sensor Status
+     */
+    sensor_status?: number | null;
     /**
      * Beams
      */

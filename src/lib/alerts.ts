@@ -33,6 +33,22 @@ function buildupAlertSeverity(severity: string): AlertSeverity {
   return severity === 'low' ? 'warning' : 'critical'
 }
 
+const SENSOR_STATUS_TEXT: Record<number, string> = {
+  1: 'нет обмена с MBR',
+  2: 'нет связи с радаром (RS485)',
+  3: 'нет связи с радаром и MBR',
+  98: 'MBR считает неверно: проверьте версию MBR (нужна 10.2.6) и перезапустите его',
+  99: 'нет данных от радара: все величины нулевые — проверьте OPC и MBR',
+}
+
+/**
+ * Operator-facing text for a non-zero sensor status. 1–3 are Limaco codes, 98/99 come from
+ * edgepc; anything else unrecognised gets a generic message rather than being ignored.
+ */
+function sensorStatusText(code: number): string {
+  return SENSOR_STATUS_TEXT[code] ?? 'нет данных от радара'
+}
+
 /** Local HH:MM for an ISO-8601 UTC timestamp. */
 function formatClock(isoUtc: string): string {
   return new Date(isoUtc).toLocaleTimeString('ru-RU', {
@@ -110,6 +126,25 @@ export function computeAlerts({
     }
 
     const measurement = measurementsByBunker[bunker.id]
+
+    // Sensor status is independent of beams: a failed sensor often reports no beams at all.
+    // null means an old edgepc that doesn't report the status — treat as ok.
+    if (
+      measurement &&
+      measurement.sensor_status != null &&
+      measurement.sensor_status >= 1
+    ) {
+      alerts.push({
+        id: `sensor:${bunker.id}`,
+        severity: 'critical',
+        category: 'sensor',
+        bunkerId: bunker.id,
+        bunkerName: bunker.name,
+        message: `Бункер «${bunker.name}»: ${sensorStatusText(measurement.sensor_status)}`,
+        ts: measurement.ts,
+      })
+    }
+
     if (measurement && measurement.beams.length > 0) {
       const parsed = measurement.beams.map(parseBeam)
       const unreliableCount = parsed.filter((b) => !b.reliable).length
