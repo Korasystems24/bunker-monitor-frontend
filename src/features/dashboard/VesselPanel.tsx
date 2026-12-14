@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { Measurement } from '../../types'
 import { hasUsableHeight, parseBeam } from '../../lib/parseMeasurement'
+import { isSensorFault } from '../../lib/sensorStatus'
 import { formatLevel, formatVolume, formatMass, formatTimestamp } from '../../lib/formatters'
 import { Skeleton } from '../../components/Skeleton'
 
@@ -21,13 +22,18 @@ function StatItem({ label, value }: StatItemProps) {
 interface VesselPanelProps {
   measurement: Measurement | undefined
   bunkerName: string
-  online: boolean
+  online: boolean | undefined
   isLoading: boolean
 }
 
 export function VesselPanel({ measurement, bunkerName, online, isLoading }: VesselPanelProps) {
   const minMax = useMemo(() => {
     if (!measurement) return null
+    // При сбое датчика лучи недостоверны (при 98 MBR подменяется высота),
+    // мин./макс. по ним не считаем.
+    if (isSensorFault(measurement)) {
+      return { minLevel: null, maxLevel: null }
+    }
     const parsed = measurement.beams.map(parseBeam)
     const reliableHeights = parsed.filter(hasUsableHeight).map((b) => b.height)
     return {
@@ -41,17 +47,19 @@ export function VesselPanel({ measurement, bunkerName, online, isLoading }: Vess
       {/* Header */}
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-base font-semibold text-slate-200">{bunkerName}</h1>
-        <span
-          className={`flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-medium ${
-            online ? 'bg-green-900/60 text-green-300' : 'bg-red-900/60 text-red-300'
-          }`}
-        >
+        {online !== undefined && (
           <span
-            className={`h-1.5 w-1.5 rounded-full ${online ? 'bg-green-400' : 'bg-red-400'}`}
-            aria-hidden="true"
-          />
-          {online ? 'Online' : 'Offline'}
-        </span>
+            className={`flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-medium ${
+              online ? 'bg-green-900/60 text-green-300' : 'bg-red-900/60 text-red-300'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${online ? 'bg-green-400' : 'bg-red-400'}`}
+              aria-hidden="true"
+            />
+            {online ? 'Online' : 'Offline'}
+          </span>
+        )}
       </div>
 
       {isLoading && !measurement ? (

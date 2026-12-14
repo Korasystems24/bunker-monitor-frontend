@@ -13,6 +13,7 @@ interface RadialGridPanelProps {
   onSelectBeam: (name: string | null) => void
   buildupZones?: BuildupZone[]
   showAllExceptDisabled?: boolean
+  geometryPending?: boolean
 }
 
 export function RadialGridPanel({
@@ -23,6 +24,7 @@ export function RadialGridPanel({
   onSelectBeam,
   buildupZones,
   showAllExceptDisabled = false,
+  geometryPending = false,
 }: RadialGridPanelProps) {
   const parsedBeams = useMemo(() => (measurement?.beams ?? []).map(parseBeam), [measurement])
 
@@ -32,7 +34,7 @@ export function RadialGridPanel({
         <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400">
           Радиальное отображение
         </h2>
-        {!geometry && (
+        {!geometry && !geometryPending && (
           <span className="text-xs text-amber-600">резервная раскладка (нет /geometry)</span>
         )}
       </div>

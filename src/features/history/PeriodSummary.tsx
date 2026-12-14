@@ -8,9 +8,9 @@ interface Props {
 export function PeriodSummary({ stats }: Props) {
   return (
     <div className="grid grid-cols-3 gap-3">
-      <SummaryCard label="Мин. уровень" value={stats.min_level} unit={UNITS.level} color="text-blue-400" />
+      <SummaryCard label="Мин. среднего уровня" value={stats.min_level} unit={UNITS.level} color="text-blue-400" />
       <SummaryCard label="Сред. уровень" value={stats.avg_level} unit={UNITS.level} color="text-sky-300" />
-      <SummaryCard label="Макс. уровень" value={stats.max_level} unit={UNITS.level} color="text-blue-300" />
+      <SummaryCard label="Макс. среднего уровня" value={stats.max_level} unit={UNITS.level} color="text-blue-300" />
     </div>
   )
 }

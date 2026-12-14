@@ -217,14 +217,48 @@ export function RadialBeamGrid({
             BEAM_POSITIONS.map((pos) => {
               const beamName = `${axis}${pos}`
               const beam = beamMap.get(beamName)
-              if (showAllExceptDisabled && beam && isBeamDisabled(beam)) return null
-
               const { x, y } = beamToSvgCoords(axis, pos, geometry)
               const isSelected = selectedBeam === beamName
               const isHovered = hoveredBeam === beamName
               const isOuter = pos >= 6
               // Beam stopped at the wall: yellow outline without fill, never a height colour
               const onWall = Boolean(showAllExceptDisabled && beam && isBeamOnWall(beam))
+
+              // Disabled beams, with the toggle on: grey dot with a slash instead of a hole in
+              // the scheme. No height, no unreliable-hatching, no height label — only the fact
+              // that the beam is switched off.
+              if (showAllExceptDisabled && beam && isBeamDisabled(beam)) {
+                const radius = isSelected || isHovered ? 10 : 8
+                const slash = radius * 0.6
+                return (
+                  <g key={beamName}>
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={radius}
+                      fill="hsl(220, 10%, 30%)"
+                      opacity={0.45}
+                      className="cursor-pointer transition-all duration-100"
+                      onMouseMove={(e) => handleMouseMove(e, beamName)}
+                      onMouseLeave={() => setHoveredBeam(null)}
+                      onClick={() => onSelectBeam(isSelected ? null : beamName)}
+                      data-beam-select=""
+                      aria-label={`${beamName}: отключён`}
+                    />
+                    {/* ⊘ slash, left-bottom → right-top, kept inside the dot */}
+                    <line
+                      x1={x - slash}
+                      y1={y + slash}
+                      x2={x + slash}
+                      y2={y - slash}
+                      stroke="hsl(220, 10%, 60%)"
+                      strokeWidth={1.5}
+                      pointerEvents="none"
+                      aria-hidden="true"
+                    />
+                  </g>
+                )
+              }
               let fillColor: string
               if (onWall) {
                 fillColor = 'none'

@@ -6,6 +6,7 @@ import { hasDisplayHeight, parseBeam } from '../../lib/parseMeasurement'
 import { computeHeightRange } from '../../lib/colorScale'
 import { maxShapeHorizontalExtent } from '../../lib/geometryUtils'
 import { geometryWarning } from '../../lib/geometryWarning'
+import { isSensorFault } from '../../lib/sensorStatus'
 import { FALLBACK_BUNKER_SHAPE, FALLBACK_SENSOR } from '../../config'
 import { BunkerShape } from './BunkerShape'
 import { OreSurface } from './OreSurface'
@@ -23,6 +24,7 @@ interface Scene3DPanelProps {
   selectedBeam: string | null
   onSelectBeam: (name: string | null) => void
   showAllExceptDisabled?: boolean
+  geometryPending?: boolean
 }
 
 export function Scene3DPanel({
@@ -32,8 +34,13 @@ export function Scene3DPanel({
   selectedBeam,
   onSelectBeam,
   showAllExceptDisabled = false,
+  geometryPending = false,
 }: Scene3DPanelProps) {
   const parsedBeams = useMemo(() => (measurement?.beams ?? []).map(parseBeam), [measurement])
+
+  // При сбое датчика лучи кадра недостоверны (при 98 MBR высоты подменяются на 1.40 м):
+  // точки лучей в 3D не рисуем, иначе они окажутся за стенками бункера.
+  const sensorFault = isSensorFault(measurement)
 
   const shape = geometry?.shape ?? FALLBACK_BUNKER_SHAPE
   const sensor = geometry?.sensor ?? FALLBACK_SENSOR
@@ -65,7 +72,7 @@ export function Scene3DPanel({
         <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-400">
           3D-модель бункера
         </h2>
-        {!geometry && (
+        {!geometry && !geometryPending && (
           <span className="text-xs text-amber-600">резервная раскладка (нет /geometry)</span>
         )}
       </div>
@@ -109,14 +116,16 @@ export function Scene3DPanel({
                   avgLevel={measurement?.avg_level ?? null}
                 />
               )}
-              <BeamMarkers
-                beams={parsedBeams}
-                geometry={geometry}
-                colorRange={colorRange}
-                selectedBeam={selectedBeam}
-                onSelectBeam={onSelectBeam}
-                showAllExceptDisabled={showAllExceptDisabled}
-              />
+              {!sensorFault && (
+                <BeamMarkers
+                  beams={parsedBeams}
+                  geometry={geometry}
+                  colorRange={colorRange}
+                  selectedBeam={selectedBeam}
+                  onSelectBeam={onSelectBeam}
+                  showAllExceptDisabled={showAllExceptDisabled}
+                />
+              )}
             </group>
             {/* Датчик — вне группы: его линии в отражённой группе не рисуются. */}
             <SensorMarker sensor={sensor} boresightLength={shape.vessel_height_m * 0.35} />
@@ -133,7 +142,11 @@ export function Scene3DPanel({
       </div>
 
       <div className="shrink-0 border-t border-surface-3 px-4 py-2">
-        {colorRange ? (
+        {sensorFault ? (
+          <p className="text-xs text-amber-300">
+            Данные датчика недостоверны — точки лучей и поверхность не показаны
+          </p>
+        ) : colorRange ? (
           <SurfaceLegend min={colorRange.min} max={colorRange.max} />
         ) : (
           <HeightLegend min={heightRange.min} max={heightRange.max} />

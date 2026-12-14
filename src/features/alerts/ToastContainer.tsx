@@ -10,7 +10,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
   if (toasts.length === 0) return null
 
   return (
-    <div className="pointer-events-none fixed right-4 top-16 z-[100] flex w-80 flex-col gap-2">
+    <div className="pointer-events-none fixed right-4 bottom-12 z-[100] flex w-80 flex-col gap-2">
       {toasts.map((toast) => (
         <div
           key={toast.id}

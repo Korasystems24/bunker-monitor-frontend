@@ -8,7 +8,7 @@ interface ShowAllBeamsToggleProps {
 const TOGGLE_HINT =
   'Показывает высоты лучей, которые MBR не взял в расчёт (слабый сигнал и др.). ' +
   'Лучи «в стенку» (⊣, жёлтые) — луч дошёл до стенки: их высота — точка упора, а не руда. ' +
-  'Отключённые (Disabled) не показываются. На поверхность, уровень и объём не влияет.'
+  'Отключённые (Disabled) — серый значок ⊘ без высоты. На поверхность, уровень и объём не влияет.'
 
 export function ShowAllBeamsToggle({ checked, onChange }: ShowAllBeamsToggleProps) {
   const id = useId()

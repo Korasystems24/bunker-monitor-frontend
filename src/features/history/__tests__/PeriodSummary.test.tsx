@@ -13,11 +13,15 @@ const makeStats = (overrides: Partial<BunkerStats> = {}): BunkerStats => ({
 })
 
 describe('PeriodSummary', () => {
+  // Карточки — мин./макс. СРЕДНЕГО уровня за период (backend: min/max avg_level), а линии
+  // «Минимум/Максимум» графика — по лучам. Подписи не должны выдавать одно за другое.
   it('renders min, avg, and max level cards with unit', () => {
     render(<PeriodSummary stats={makeStats()} />)
-    expect(screen.getByText('Мин. уровень')).toBeInTheDocument()
+    expect(screen.getByText('Мин. среднего уровня')).toBeInTheDocument()
     expect(screen.getByText('Сред. уровень')).toBeInTheDocument()
-    expect(screen.getByText('Макс. уровень')).toBeInTheDocument()
+    expect(screen.getByText('Макс. среднего уровня')).toBeInTheDocument()
+    expect(screen.queryByText('Мин. уровень')).not.toBeInTheDocument()
+    expect(screen.queryByText('Макс. уровень')).not.toBeInTheDocument()
   })
 
   it('formats values with 2 decimal places', () => {

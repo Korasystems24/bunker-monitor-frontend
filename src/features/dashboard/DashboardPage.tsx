@@ -44,7 +44,10 @@ export function DashboardPage() {
     error: measurementError,
   } = useLatestMeasurement(activeBunkerId)
 
-  const { data: geometry } = useGeometry(activeBunkerId, measurement?.geometry_version)
+  const { data: geometry, isPending: geometryPending } = useGeometry(
+    activeBunkerId,
+    measurement?.geometry_version,
+  )
   const { data: buildup, isLoading: buildupLoading } = useBuildup(activeBunkerId)
 
   const displayedBuildup = useMemo(() => {
@@ -91,7 +94,7 @@ export function DashboardPage() {
             <VesselPanel
               measurement={measurement}
               bunkerName={activeBunker?.name ?? activeBunkerId}
-              online={activeBunker?.online ?? false}
+              online={activeBunker?.online}
               isLoading={measurementLoading}
             />
 
@@ -123,6 +126,7 @@ export function DashboardPage() {
           <RadialGridPanel
             measurement={measurement}
             geometry={geometry}
+            geometryPending={geometryPending}
             isLoading={measurementLoading}
             selectedBeam={selectedBeam}
             onSelectBeam={setSelectedBeam}
@@ -134,6 +138,7 @@ export function DashboardPage() {
             <Scene3DPanel
               measurement={measurement}
               geometry={geometry}
+              geometryPending={geometryPending}
               isLoading={measurementLoading}
               selectedBeam={selectedBeam}
               onSelectBeam={setSelectedBeam}
