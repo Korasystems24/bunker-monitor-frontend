@@ -179,3 +179,68 @@ describe('computeAlerts', () => {
     expect(alerts.map((a) => a.id).sort()).toEqual(['bunker:b1', 'buildup:b2:F'].sort())
   })
 })
+
+// edge-agent docs/plans/sensor-status-alarm.md, шаг 5а. sensor_status из /measurements/latest:
+// 1–3 — коды Limaco (status из WCF GetData), 98/99 — коды edgepc; null — старый edgepc (норма).
+describe('computeAlerts: статус датчика', () => {
+  const faultMeasurement = (sensor_status: number | null): Measurement => ({
+    ...makeMeasurement([makeBeam('A1', 1.4)]),
+    avg_level: sensor_status !== null && sensor_status >= 1 ? null : 2.5,
+    min_level: null,
+    max_level: null,
+    mass: null,
+    volume: null,
+    sensor_status,
+  })
+
+  const sensorAlerts = (measurement: Measurement) =>
+    computeAlerts({
+      bunkers: [makeBunker('b1', 'Бункер 1')],
+      health: undefined,
+      measurementsByBunker: { b1: measurement },
+      buildupByBunker: {},
+    }).filter((a) => a.category === 'sensor')
+
+  it.each([
+    [1, 'нет обмена с MBR'],
+    [2, 'нет связи с радаром (RS485)'],
+    [3, 'нет связи с радаром и MBR'],
+    [98, 'MBR считает неверно: проверьте версию MBR (нужна 10.2.6) и перезапустите его'],
+    [99, 'нет данных от радара: все величины нулевые — проверьте OPC и MBR'],
+    [7, 'нет данных от радара'],
+  ])('код %i — критическая тревога «%s»', (code, text) => {
+    expect(sensorAlerts(faultMeasurement(code))).toEqual([
+      {
+        id: 'sensor:b1',
+        severity: 'critical',
+        category: 'sensor',
+        bunkerId: 'b1',
+        bunkerName: 'Бункер 1',
+        message: `Бункер «Бункер 1»: ${text}`,
+        ts: '2026-06-22T10:00:00.000Z',
+      },
+    ])
+  })
+
+  it.each([0, null])('код %s — тревоги нет', (code) => {
+    expect(sensorAlerts(faultMeasurement(code))).toEqual([])
+  })
+
+  it('без поля sensor_status (старый backend) — тревоги нет', () => {
+    expect(sensorAlerts(makeMeasurement([makeBeam('A1', 2.5)]))).toEqual([])
+  })
+
+  it('без лучей тревога по статусу всё равно есть', () => {
+    expect(sensorAlerts({ ...faultMeasurement(2), beams: [] })).toHaveLength(1)
+  })
+
+  it('тревога статуса идёт среди критических, раньше предупреждений', () => {
+    const alerts = computeAlerts({
+      bunkers: [{ ...makeBunker('b1', 'Бункер 1'), geometry_status: 'catalog' }],
+      health: undefined,
+      measurementsByBunker: { b1: faultMeasurement(2) },
+      buildupByBunker: {},
+    })
+    expect(alerts.map((a) => a.category)).toEqual(['sensor', 'geometry'])
+  })
+})
