@@ -90,3 +90,24 @@ describe('BeamTablePanel', () => {
     expect(onChange).toHaveBeenCalledWith(true)
   })
 })
+
+// Выбранная ячейка должна быть видна на любом цвете высоты (синий/голубой тоже):
+// белая обводка 2 px с отступом, а не синяя 1 px.
+describe('BeamTable: выделение выбранного луча', () => {
+  it('выбранная ячейка помечена и обведена белой рамкой 2 px', () => {
+    render(<BeamTable beams={beams} selectedBeam="A3" onSelectBeam={() => {}} />)
+    const cell = screen.getByLabelText('A3: 3.10 м')
+    expect(cell).toHaveAttribute('data-selected', 'true')
+    expect(cell.className).toContain('ring-2')
+    expect(cell.className).toContain('ring-white')
+    expect(cell.className).not.toContain('ring-1')
+  })
+
+  it('невыбранная ячейка без рамки', () => {
+    render(<BeamTable beams={beams} selectedBeam="A3" onSelectBeam={() => {}} />)
+    const cell = screen.getByLabelText(/^A1:/)
+    expect(cell).not.toHaveAttribute('data-selected')
+    expect(cell.className).not.toContain('ring-')
+  })
+})
+

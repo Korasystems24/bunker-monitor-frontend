@@ -19,12 +19,12 @@ const BEAMS = [
   beam('A8', 0, 'Unknown, NotUsed, Disabled, DistanceNotUpdating'),
 ].map(parseBeam)
 
-function renderGrid(showAllExceptDisabled: boolean) {
+function renderGrid(showAllExceptDisabled: boolean, selectedBeam: string | null = null) {
   return render(
     <RadialBeamGrid
       beams={BEAMS}
       geometry={undefined}
-      selectedBeam={null}
+      selectedBeam={selectedBeam}
       onSelectBeam={() => {}}
       showAllExceptDisabled={showAllExceptDisabled}
     />,
@@ -59,3 +59,32 @@ describe('RadialBeamGrid: отключённые (Disabled) лучи', () => {
     expect(screen.queryByLabelText('A7: отключён')).not.toBeInTheDocument()
   })
 })
+
+// Выбранная точка — белая обводка 2 px; у отключённого луча (⊘) раньше выбор был почти не виден.
+const SELECTED_STROKE = '#f8fafc'
+
+describe('RadialBeamGrid: выделение выбранного луча', () => {
+  it('выбранный отключённый луч обведён', () => {
+    renderGrid(true, 'A7')
+    const dot = screen.getByLabelText('A7: отключён')
+    expect(dot).toHaveAttribute('data-selected', 'true')
+    expect(dot).toHaveAttribute('stroke', SELECTED_STROKE)
+    expect(dot).toHaveAttribute('stroke-width', '2')
+  })
+
+  it('невыбранный отключённый луч без обводки', () => {
+    renderGrid(true, 'A1')
+    const dot = screen.getByLabelText('A7: отключён')
+    expect(dot).not.toHaveAttribute('data-selected')
+    expect(dot.getAttribute('stroke') ?? 'none').toBe('none')
+  })
+
+  it('выбранный обычный луч обведён так же', () => {
+    renderGrid(true, 'A1')
+    const dot = screen.getByLabelText('A1: 2.10 м')
+    expect(dot).toHaveAttribute('data-selected', 'true')
+    expect(dot).toHaveAttribute('stroke', SELECTED_STROKE)
+    expect(dot).toHaveAttribute('stroke-width', '2')
+  })
+})
+

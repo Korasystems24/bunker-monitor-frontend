@@ -95,8 +95,9 @@ export function BeamTable({
                   <td
                     key={pos}
                     className={`relative py-1 text-center cursor-pointer rounded transition-all ${
-                      isSelected ? 'ring-1 ring-blue-400' : ''
+                      isSelected ? 'ring-2 ring-inset ring-white' : ''
                     }`}
+                    data-selected={isSelected ? 'true' : undefined}
                     style={{ backgroundColor: bg }}
                     onMouseEnter={(e) => {
                       setHoveredBeam(beamName)

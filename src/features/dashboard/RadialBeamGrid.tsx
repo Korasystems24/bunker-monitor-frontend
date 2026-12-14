@@ -28,6 +28,9 @@ const SVG_SIZE = 440
 const CENTER = SVG_SIZE / 2
 const MAX_RADIUS = 190
 
+// Единое выделение выбранного луча — белая обводка, заметная и на цветных точках, и на ⊘.
+const SELECTED_STROKE = '#f8fafc'
+
 /**
  * Map beam to (x, y) in SVG space.
  * Uses geometry from /geometry endpoint when available, falls back to default radial layout.
@@ -237,12 +240,15 @@ export function RadialBeamGrid({
                       cy={y}
                       r={radius}
                       fill="hsl(220, 10%, 30%)"
-                      opacity={0.45}
+                      stroke={isSelected ? SELECTED_STROKE : undefined}
+                      strokeWidth={isSelected ? 2 : undefined}
+                      opacity={isSelected ? 1 : 0.45}
                       className="cursor-pointer transition-all duration-100"
                       onMouseMove={(e) => handleMouseMove(e, beamName)}
                       onMouseLeave={() => setHoveredBeam(null)}
                       onClick={() => onSelectBeam(isSelected ? null : beamName)}
                       data-beam-select=""
+                      data-selected={isSelected ? 'true' : undefined}
                       aria-label={`${beamName}: отключён`}
                     />
                     {/* ⊘ slash, left-bottom → right-top, kept inside the dot */}
@@ -300,7 +306,13 @@ export function RadialBeamGrid({
                     r={radius}
                     fill={fillColor}
                     stroke={
-                      isSelected ? '#60a5fa' : onWall ? '#eab308' : isOuter ? '#334155' : 'none'
+                      isSelected
+                        ? SELECTED_STROKE
+                        : onWall
+                          ? '#eab308'
+                          : isOuter
+                            ? '#334155'
+                            : 'none'
                     }
                     strokeWidth={isSelected || onWall ? 2 : 1}
                     opacity={
@@ -317,6 +329,7 @@ export function RadialBeamGrid({
                     onMouseLeave={() => setHoveredBeam(null)}
                     onClick={() => onSelectBeam(isSelected ? null : beamName)}
                     data-beam-select=""
+                    data-selected={isSelected ? 'true' : undefined}
                     aria-label={`${beamName}: ${
                       onWall
                         ? 'в стенку'
