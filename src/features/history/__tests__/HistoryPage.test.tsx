@@ -18,7 +18,9 @@ vi.mock('../../../api/hooks', () => ({
 // Charts pull in recharts' ResponsiveContainer, which needs real layout —
 // irrelevant to the bunkerId-from-route behavior under test, so stub them out.
 vi.mock('../LevelChart', () => ({ LevelChart: () => <div data-testid="level-chart" /> }))
-vi.mock('../MassVolumeChart', () => ({ MassVolumeChart: () => <div data-testid="mass-volume-chart" /> }))
+vi.mock('../MassVolumeChart', () => ({
+  MassVolumeChart: () => <div data-testid="mass-volume-chart" />,
+}))
 
 const makeBunker = (id: string, name: string): BunkerInfo => ({
   id,
@@ -33,7 +35,18 @@ const makeStats = (): BunkerStats => ({
   min_level: 1,
   avg_level: 2,
   max_level: 3,
-  series: [{ ts: '2026-06-22T10:00:00.000Z', avg_level: 2, min_level: 1, max_level: 3, mass: 10, volume: 5 }],
+  series: [
+    {
+      ts: '2026-06-22T10:00:00.000Z',
+      avg_level: 2,
+      min_level: 1,
+      max_level: 3,
+      mass: 10,
+      volume: 5,
+      sensor_status: null,
+    },
+  ],
+  faults: [],
 })
 
 function renderAt(path: string) {

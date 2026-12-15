@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react'
 import {
   ComposedChart,
   Line,
@@ -9,179 +8,193 @@ import {
   Legend,
   ReferenceArea,
   ResponsiveContainer,
+  Customized,
 } from 'recharts'
-import type { BunkerStats } from '../../types'
+import type { BunkerStats, SensorFaultInterval } from '../../types'
 import { UNITS } from '../../config'
 import { formatDateTimeShort } from '../../lib/formatters'
 import {
-  FAULT_BAND_FILL,
-  FAULT_BAND_OPACITY,
-  faultBands,
-  faultReasonText,
-} from '../../lib/faultBands'
-import type { FaultBand } from '../../lib/faultBands'
-import { FaultBandsLegend } from './FaultBandsLegend'
+  FAULT_KIND_COLOR,
+  FAULT_WASH_OPACITY,
+  GAP_WASH_COLOR,
+  GAP_WASH_OPACITY,
+  faultsDuring,
+  formatBucket,
+} from '../../lib/sensorFaults'
+import { formatTimeTick } from '../../lib/timeTicks'
+import { ChartLegend, LineSwatch, NoDataBody, TooltipFrame } from './chartParts'
+import { FaultCard } from './FaultCard'
+import { FaultLane, LANE_SPACE } from './FaultLane'
+import { useHistoryChart } from './useHistoryChart'
 
 interface Props {
   stats: BunkerStats
-}
-
-interface BandShapeProps {
-  x?: number
-  y?: number
-  width?: number
-  height?: number
 }
 
 interface TooltipEntry {
   name: string
   value: number | null
   color: string
-  payload?: { sensor_status?: number | null }
+  payload?: { bucketStart?: number }
 }
 
+const MASS_COLOR = '#a78bfa'
+const VOLUME_COLOR = '#34d399'
+
+const CHART_HEIGHT = 200
+
+function legendLabel(name: string): string {
+  return name === 'mass' ? `Масса, ${UNITS.mass}` : `Объём, ${UNITS.volume}`
+}
+
+function hasMassOrVolume(p: BunkerStats['series'][number]): boolean {
+  return p.mass != null || p.volume != null
+}
+
+/** Tooltip of an hourly point: values, or «Нет данных» with the faults of that hour. */
 export function MassVolumeTooltip({
   active,
   payload,
   label,
-  bandStatus,
+  faults = [],
+  step = null,
 }: {
   active?: boolean
   payload?: TooltipEntry[]
   label?: string | number
-  bandStatus?: number | null
+  faults?: readonly SensorFaultInterval[]
+  step?: number | null
 }) {
-  if (!active || !payload?.length) return null
-  const pointCode = payload[0]?.payload?.sensor_status
-  const code = bandStatus != null && bandStatus >= 1 ? bandStatus : pointCode
-  const fault = code != null && code >= 1 ? code : null
+  if (!active || !payload?.length || label == null) return null
+  // The hour the point stands for (points are drawn at the middle of their hour).
+  const t = payload[0].payload?.bucketStart ?? Number(label)
+  const date = step == null ? formatDateTimeShort(new Date(t).toISOString()) : formatBucket(t, step)
   const values = payload.filter((p): p is TooltipEntry & { value: number } => p.value != null)
-  if (!values.length && fault === null) return null
-  const date = label != null ? formatDateTimeShort(new Date(label).toISOString()) : ''
+  if (values.length === 0) {
+    return (
+      <TooltipFrame date={date}>
+        <NoDataBody faults={step == null ? [] : faultsDuring(faults, t, step)} />
+      </TooltipFrame>
+    )
+  }
   return (
-    <div className="rounded border border-surface-3 bg-surface-1 px-3 py-2 text-xs shadow-lg">
-      <div className="mb-1 text-slate-400">{date}</div>
+    <TooltipFrame date={date}>
       {values.map((p) => (
-        <div key={p.name} style={{ color: p.color }}>
+        <div key={p.name} className="flex items-center gap-2 text-slate-300">
+          <LineSwatch color={p.color} />
           {p.name === 'mass' ? 'Масса' : 'Объём'}:{' '}
-          <span className="font-semibold">
+          <span className="font-semibold tabular-nums text-slate-100">
             {p.value.toFixed(p.name === 'mass' ? 3 : 2)}{' '}
             {p.name === 'mass' ? UNITS.mass : UNITS.volume}
           </span>
         </div>
       ))}
-      {fault !== null && (
-        <div className="mt-1 font-semibold text-red-400">{faultReasonText(fault)}</div>
-      )}
-    </div>
+    </TooltipFrame>
   )
 }
 
 export function MassVolumeChart({ stats }: Props) {
-  const data = useMemo(
-    () => stats.series.map((p) => ({ ...p, t: Date.parse(p.ts) })),
-    [stats.series],
-  )
-  const bands = useMemo(() => faultBands(stats.series), [stats.series])
-  const [hoveredBand, setHoveredBand] = useState<FaultBand | null>(null)
+  const { faults, step, data, washes, axis, faultKinds, activeFault, setActiveFault } =
+    useHistoryChart(stats, hasMassOrVolume)
+  const lane = faults.length > 0 ? LANE_SPACE : 0
   return (
     <div className="rounded-lg border border-surface-3 bg-surface-1 p-4">
       <h3 className="mb-4 text-sm font-semibold text-slate-300">
         Масса ({UNITS.mass}) и объём ({UNITS.volume})
       </h3>
-      <ResponsiveContainer width="100%" height={200}>
-        <ComposedChart
-          data={data}
-          margin={{ top: 4, right: 48, left: 0, bottom: 0 }}
-          onMouseLeave={() => setHoveredBand(null)}
-        >
-          <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-          <XAxis
-            dataKey="t"
-            type="number"
-            scale="time"
-            domain={['dataMin', 'dataMax']}
-            tickFormatter={(v: number) => formatDateTimeShort(new Date(v).toISOString())}
-            tick={{ fill: '#94a3b8', fontSize: 11 }}
-            axisLine={{ stroke: '#475569' }}
-            tickLine={false}
-            minTickGap={60}
-          />
-          {/* Left Y axis — mass */}
-          <YAxis
-            yAxisId="mass"
-            tickFormatter={(v: number) => v.toFixed(1)}
-            tick={{ fill: '#a78bfa', fontSize: 11 }}
-            axisLine={{ stroke: '#475569' }}
-            tickLine={false}
-            width={40}
-          />
-          {/* Right Y axis — volume */}
-          <YAxis
-            yAxisId="volume"
-            orientation="right"
-            tickFormatter={(v: number) => v.toFixed(1)}
-            tick={{ fill: '#34d399', fontSize: 11 }}
-            axisLine={{ stroke: '#475569' }}
-            tickLine={false}
-            width={44}
-          />
-          <Tooltip
-            content={<MassVolumeTooltip bandStatus={hoveredBand?.status ?? null} />}
-            filterNull={false}
-          />
-          <Legend
-            formatter={(value) => (value === 'mass' ? `Масса, ${UNITS.mass}` : `Объём, ${UNITS.volume}`)}
-            iconType="plainline"
-            wrapperStyle={{ fontSize: 11, color: '#94a3b8' }}
-          />
-          <Line
-            yAxisId="mass"
-            type="monotone"
-            dataKey="mass"
-            stroke="#a78bfa"
-            strokeWidth={2}
-            dot={false}
-            name="mass"
-            isAnimationActive={false}
-          />
-          <Line
-            yAxisId="volume"
-            type="monotone"
-            dataKey="volume"
-            stroke="#34d399"
-            strokeWidth={2}
-            dot={false}
-            name="volume"
-            isAnimationActive={false}
-          />
-          {bands.map((b) => (
-            <ReferenceArea
-              key={`${b.from}-${b.to}-${b.status}-${b.kind}`}
-              yAxisId="mass"
-              x1={b.x1}
-              x2={b.x2}
-              fill={FAULT_BAND_FILL}
-              fillOpacity={FAULT_BAND_OPACITY[b.kind]}
-              stroke="none"
-              ifOverflow="hidden"
-              shape={({ x, y, width, height }: BandShapeProps) => (
-                <rect
-                  x={x}
-                  y={y}
-                  width={width}
-                  height={height}
-                  fill={FAULT_BAND_FILL}
-                  fillOpacity={FAULT_BAND_OPACITY[b.kind]}
-                  onMouseEnter={() => setHoveredBand(b)}
-                  onMouseLeave={() => setHoveredBand((cur) => (cur === b ? null : cur))}
-                />
-              )}
+      <div className="relative">
+        <ResponsiveContainer width="100%" height={CHART_HEIGHT + lane}>
+          <ComposedChart
+            data={data}
+            margin={{ top: 4, right: 48, left: 0, bottom: 0 }}
+            onMouseLeave={() => setActiveFault(null)}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+            <XAxis
+              dataKey="t"
+              type="number"
+              scale="time"
+              domain={[axis.minT, axis.maxT]}
+              ticks={axis.ticks}
+              tickFormatter={(v: number) => formatTimeTick(v, axis.maxT - axis.minT)}
+              tick={{ fill: '#94a3b8', fontSize: 11 }}
+              axisLine={{ stroke: '#475569' }}
+              tickLine={false}
+              tickMargin={2 + lane}
+              height={30 + lane}
+              minTickGap={60}
             />
-          ))}
-        </ComposedChart>
-      </ResponsiveContainer>
-      <FaultBandsLegend bands={bands} />
+            {/* Left Y axis — mass */}
+            <YAxis
+              yAxisId="mass"
+              tickFormatter={(v: number) => v.toFixed(1)}
+              tick={{ fill: MASS_COLOR, fontSize: 11 }}
+              axisLine={{ stroke: '#475569' }}
+              tickLine={false}
+              width={40}
+            />
+            {/* Right Y axis — volume */}
+            <YAxis
+              yAxisId="volume"
+              orientation="right"
+              tickFormatter={(v: number) => v.toFixed(1)}
+              tick={{ fill: VOLUME_COLOR, fontSize: 11 }}
+              axisLine={{ stroke: '#475569' }}
+              tickLine={false}
+              width={44}
+            />
+            {washes.map((w) => (
+              <ReferenceArea
+                key={`${w.x1}-${w.x2}`}
+                yAxisId="mass"
+                x1={w.x1}
+                x2={w.x2}
+                fill={w.kind ? FAULT_KIND_COLOR[w.kind] : GAP_WASH_COLOR}
+                fillOpacity={w.kind ? FAULT_WASH_OPACITY : GAP_WASH_OPACITY}
+                stroke="none"
+                ifOverflow="hidden"
+              />
+            ))}
+            <Tooltip
+              content={<MassVolumeTooltip faults={faults} step={step} />}
+              filterNull={false}
+            />
+            <Legend content={<ChartLegend labelOf={legendLabel} faultKinds={faultKinds} />} />
+            <Line
+              yAxisId="mass"
+              type="monotone"
+              dataKey="mass"
+              stroke={MASS_COLOR}
+              strokeWidth={2}
+              dot={false}
+              name="mass"
+              isAnimationActive={false}
+            />
+            <Line
+              yAxisId="volume"
+              type="monotone"
+              dataKey="volume"
+              stroke={VOLUME_COLOR}
+              strokeWidth={2}
+              dot={false}
+              name="volume"
+              isAnimationActive={false}
+            />
+            <Customized
+              component={
+                <FaultLane faults={faults} activeFault={activeFault} onActivate={setActiveFault} />
+              }
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+        {activeFault && (
+          <FaultCard
+            faults={activeFault.faults}
+            anchor={activeFault.anchor}
+            chartWidth={activeFault.chartWidth}
+          />
+        )}
+      </div>
     </div>
   )
 }

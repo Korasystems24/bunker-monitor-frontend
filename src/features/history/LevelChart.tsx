@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react'
 import {
   LineChart,
   Line,
@@ -9,18 +8,24 @@ import {
   Legend,
   ReferenceArea,
   ResponsiveContainer,
+  Customized,
 } from 'recharts'
-import type { BunkerStats } from '../../types'
+import type { BunkerStats, SensorFaultInterval } from '../../types'
 import { UNITS } from '../../config'
 import { formatDateTimeShort } from '../../lib/formatters'
 import {
-  FAULT_BAND_FILL,
-  FAULT_BAND_OPACITY,
-  faultBands,
-  faultReasonText,
-} from '../../lib/faultBands'
-import type { FaultBand } from '../../lib/faultBands'
-import { FaultBandsLegend } from './FaultBandsLegend'
+  FAULT_KIND_COLOR,
+  FAULT_WASH_OPACITY,
+  GAP_WASH_COLOR,
+  GAP_WASH_OPACITY,
+  faultsDuring,
+  formatBucket,
+} from '../../lib/sensorFaults'
+import { formatTimeTick } from '../../lib/timeTicks'
+import { ChartLegend, LineSwatch, NoDataBody, TooltipFrame } from './chartParts'
+import { FaultCard } from './FaultCard'
+import { FaultLane, LANE_SPACE } from './FaultLane'
+import { useHistoryChart } from './useHistoryChart'
 
 interface Props {
   stats: BunkerStats
@@ -30,46 +35,7 @@ interface TooltipEntry {
   name: string
   value: number | null
   color: string
-  payload?: { sensor_status?: number | null }
-}
-
-export function LevelTooltip({
-  active,
-  payload,
-  label,
-  bandStatus,
-}: {
-  active?: boolean
-  payload?: TooltipEntry[]
-  label?: string | number
-  bandStatus?: number | null
-}) {
-  if (!active || !payload?.length) return null
-  const pointCode = payload[0]?.payload?.sensor_status
-  const code = bandStatus != null && bandStatus >= 1 ? bandStatus : pointCode
-  const fault = code != null && code >= 1 ? code : null
-  const order = ['max_level', 'avg_level', 'min_level']
-  const sorted = payload
-    .filter((p): p is TooltipEntry & { value: number } => p.value != null)
-    .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
-  if (!sorted.length && fault === null) return null
-  const date = label != null ? formatDateTimeShort(new Date(label).toISOString()) : ''
-  return (
-    <div className="rounded border border-surface-3 bg-surface-1 px-3 py-2 text-xs shadow-lg">
-      <div className="mb-1 text-slate-400">{date}</div>
-      {sorted.map((p) => (
-        <div key={p.name} style={{ color: p.color }}>
-          {LEVEL_META[p.name as keyof typeof LEVEL_META]?.label ?? p.name}:{' '}
-          <span className="font-semibold tabular-nums">
-            {p.value.toFixed(2)} {UNITS.level}
-          </span>
-        </div>
-      ))}
-      {fault !== null && (
-        <div className="mt-1 font-semibold text-red-400">{faultReasonText(fault)}</div>
-      )}
-    </div>
-  )
+  payload?: { bucketStart?: number }
 }
 
 const LEVEL_META = {
@@ -78,109 +44,152 @@ const LEVEL_META = {
   max_level: { label: 'Максимум', color: '#fb923c' },
 } as const
 
-interface BandShapeProps {
-  x?: number
-  y?: number
-  width?: number
-  height?: number
+const ORDER = ['max_level', 'avg_level', 'min_level']
+
+const CHART_HEIGHT = 220
+
+function levelLabel(name: string): string {
+  return LEVEL_META[name as keyof typeof LEVEL_META]?.label ?? name
+}
+
+function hasLevel(p: BunkerStats['series'][number]): boolean {
+  return p.max_level != null || p.avg_level != null || p.min_level != null
+}
+
+/**
+ * Tooltip of an hourly point: values, or «Нет данных» with the faults of that hour. Faults
+ * themselves are shown by the lane under the plot, with their exact times.
+ */
+export function LevelTooltip({
+  active,
+  payload,
+  label,
+  faults = [],
+  step = null,
+}: {
+  active?: boolean
+  payload?: TooltipEntry[]
+  label?: string | number
+  faults?: readonly SensorFaultInterval[]
+  step?: number | null
+}) {
+  if (!active || !payload?.length || label == null) return null
+  // The hour the point stands for (points are drawn at the middle of their hour).
+  const t = payload[0].payload?.bucketStart ?? Number(label)
+  const date = step == null ? formatDateTimeShort(new Date(t).toISOString()) : formatBucket(t, step)
+  const values = payload
+    .filter((p): p is TooltipEntry & { value: number } => p.value != null)
+    .sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name))
+  if (values.length === 0) {
+    return (
+      <TooltipFrame date={date}>
+        <NoDataBody faults={step == null ? [] : faultsDuring(faults, t, step)} />
+      </TooltipFrame>
+    )
+  }
+  return (
+    <TooltipFrame date={date}>
+      {values.map((p) => (
+        <div key={p.name} className="flex items-center gap-2 text-slate-300">
+          <LineSwatch color={p.color} />
+          {levelLabel(p.name)}:{' '}
+          <span className="font-semibold tabular-nums text-slate-100">
+            {p.value.toFixed(2)} {UNITS.level}
+          </span>
+        </div>
+      ))}
+    </TooltipFrame>
+  )
 }
 
 export function LevelChart({ stats }: Props) {
-  const data = useMemo(
-    () => stats.series.map((p) => ({ ...p, t: Date.parse(p.ts) })),
-    [stats.series],
-  )
-  const bands = useMemo(() => faultBands(stats.series), [stats.series])
-  const [hoveredBand, setHoveredBand] = useState<FaultBand | null>(null)
+  const { faults, step, data, washes, axis, faultKinds, activeFault, setActiveFault } =
+    useHistoryChart(stats, hasLevel)
+  const lane = faults.length > 0 ? LANE_SPACE : 0
   return (
     <div className="rounded-lg border border-surface-3 bg-surface-1 p-4">
-      <h3 className="mb-4 text-sm font-semibold text-slate-300">
-        Уровень руды, {UNITS.level}
-      </h3>
-      <ResponsiveContainer width="100%" height={220}>
-        <LineChart
-          data={data}
-          margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
-          onMouseLeave={() => setHoveredBand(null)}
-        >
-          <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-          <XAxis
-            dataKey="t"
-            type="number"
-            scale="time"
-            domain={['dataMin', 'dataMax']}
-            tickFormatter={(v: number) => formatDateTimeShort(new Date(v).toISOString())}
-            tick={{ fill: '#94a3b8', fontSize: 11 }}
-            axisLine={{ stroke: '#475569' }}
-            tickLine={false}
-            minTickGap={60}
-          />
-          <YAxis
-            tickFormatter={(v: number) => v.toFixed(1)}
-            tick={{ fill: '#94a3b8', fontSize: 11 }}
-            axisLine={{ stroke: '#475569' }}
-            tickLine={false}
-            width={36}
-          />
-          <Tooltip
-            content={<LevelTooltip bandStatus={hoveredBand?.status ?? null} />}
-            filterNull={false}
-          />
-          <Legend
-            formatter={(value) => LEVEL_META[value as keyof typeof LEVEL_META]?.label ?? value}
-            iconType="plainline"
-            wrapperStyle={{ fontSize: 11, color: '#94a3b8' }}
-          />
-          <Line
-            type="monotone"
-            dataKey="max_level"
-            stroke={LEVEL_META.max_level.color}
-            strokeWidth={2}
-            dot={false}
-            isAnimationActive={false}
-          />
-          <Line
-            type="monotone"
-            dataKey="avg_level"
-            stroke={LEVEL_META.avg_level.color}
-            strokeWidth={2}
-            dot={false}
-            isAnimationActive={false}
-          />
-          <Line
-            type="monotone"
-            dataKey="min_level"
-            stroke={LEVEL_META.min_level.color}
-            strokeWidth={2}
-            dot={false}
-            isAnimationActive={false}
-          />
-          {bands.map((b) => (
-            <ReferenceArea
-              key={`${b.from}-${b.to}-${b.status}-${b.kind}`}
-              x1={b.x1}
-              x2={b.x2}
-              fill={FAULT_BAND_FILL}
-              fillOpacity={FAULT_BAND_OPACITY[b.kind]}
-              stroke="none"
-              ifOverflow="hidden"
-              shape={({ x, y, width, height }: BandShapeProps) => (
-                <rect
-                  x={x}
-                  y={y}
-                  width={width}
-                  height={height}
-                  fill={FAULT_BAND_FILL}
-                  fillOpacity={FAULT_BAND_OPACITY[b.kind]}
-                  onMouseEnter={() => setHoveredBand(b)}
-                  onMouseLeave={() => setHoveredBand((cur) => (cur === b ? null : cur))}
-                />
-              )}
+      <h3 className="mb-4 text-sm font-semibold text-slate-300">Уровень руды, {UNITS.level}</h3>
+      <div className="relative">
+        <ResponsiveContainer width="100%" height={CHART_HEIGHT + lane}>
+          <LineChart
+            data={data}
+            margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
+            onMouseLeave={() => setActiveFault(null)}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+            <XAxis
+              dataKey="t"
+              type="number"
+              scale="time"
+              domain={[axis.minT, axis.maxT]}
+              ticks={axis.ticks}
+              tickFormatter={(v: number) => formatTimeTick(v, axis.maxT - axis.minT)}
+              tick={{ fill: '#94a3b8', fontSize: 11 }}
+              axisLine={{ stroke: '#475569' }}
+              tickLine={false}
+              tickMargin={2 + lane}
+              height={30 + lane}
+              minTickGap={60}
             />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
-      <FaultBandsLegend bands={bands} />
+            <YAxis
+              tickFormatter={(v: number) => v.toFixed(1)}
+              tick={{ fill: '#94a3b8', fontSize: 11 }}
+              axisLine={{ stroke: '#475569' }}
+              tickLine={false}
+              width={36}
+            />
+            {washes.map((w) => (
+              <ReferenceArea
+                key={`${w.x1}-${w.x2}`}
+                x1={w.x1}
+                x2={w.x2}
+                fill={w.kind ? FAULT_KIND_COLOR[w.kind] : GAP_WASH_COLOR}
+                fillOpacity={w.kind ? FAULT_WASH_OPACITY : GAP_WASH_OPACITY}
+                stroke="none"
+                ifOverflow="hidden"
+              />
+            ))}
+            <Tooltip content={<LevelTooltip faults={faults} step={step} />} filterNull={false} />
+            <Legend content={<ChartLegend labelOf={levelLabel} faultKinds={faultKinds} />} />
+            <Line
+              type="monotone"
+              dataKey="max_level"
+              stroke={LEVEL_META.max_level.color}
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="avg_level"
+              stroke={LEVEL_META.avg_level.color}
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="min_level"
+              stroke={LEVEL_META.min_level.color}
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+            <Customized
+              component={
+                <FaultLane faults={faults} activeFault={activeFault} onActivate={setActiveFault} />
+              }
+            />
+          </LineChart>
+        </ResponsiveContainer>
+        {activeFault && (
+          <FaultCard
+            faults={activeFault.faults}
+            anchor={activeFault.anchor}
+            chartWidth={activeFault.chartWidth}
+          />
+        )}
+      </div>
     </div>
   )
 }

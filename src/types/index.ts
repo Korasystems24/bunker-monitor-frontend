@@ -117,9 +117,23 @@ export interface BunkerStats {
     max_level: number | null
     mass: number | null
     volume: number | null
-    // Fault code of the hour (>= 1 — sensor fault), null/absent — no fault.
-    sensor_status?: number | null
+    // Fault code of the hour (>= 1 — sensor fault), null — no fault.
+    sensor_status: number | null
   }>
+  // Exact sensor fault intervals of the period, by start.
+  faults: SensorFaultInterval[]
+}
+
+/**
+ * A sensor fault: consecutive samples with one code >= 1. `start`/`end` — first and last
+ * faulty sample (ISO-8601 UTC). Missing telemetry does not split an interval; a change of code
+ * or a normal stretch longer than a minute does.
+ */
+export interface SensorFaultInterval {
+  start: string
+  end: string
+  sensor_status: number
+  samples: number
 }
 
 // Geometry from Configurator — frontend never computes this

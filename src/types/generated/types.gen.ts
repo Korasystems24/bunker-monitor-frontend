@@ -236,6 +236,30 @@ export type FatalErrorIn = {
 };
 
 /**
+ * FaultIntervalOut
+ *
+ * Интервал сбоя датчика: время первого и последнего сбойного замера, код, число замеров.
+ */
+export type FaultIntervalOut = {
+    /**
+     * Start
+     */
+    start: string;
+    /**
+     * End
+     */
+    end: string;
+    /**
+     * Sensor Status
+     */
+    sensor_status: number;
+    /**
+     * Samples
+     */
+    samples: number;
+};
+
+/**
  * GeometryAccepted
  */
 export type GeometryAccepted = {
@@ -881,6 +905,10 @@ export type SeriesPointOut = {
      * Volume
      */
     volume?: number | null;
+    /**
+     * Sensor Status
+     */
+    sensor_status?: number | null;
 };
 
 /**
@@ -907,6 +935,10 @@ export type StatsOut = {
      * Series
      */
     series: Array<SeriesPointOut>;
+    /**
+     * Faults
+     */
+    faults?: Array<FaultIntervalOut>;
 };
 
 /**

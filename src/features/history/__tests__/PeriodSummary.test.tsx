@@ -9,6 +9,7 @@ const makeStats = (overrides: Partial<BunkerStats> = {}): BunkerStats => ({
   avg_level: 2.5,
   max_level: 3.876,
   series: [],
+  faults: [],
   ...overrides,
 })
 

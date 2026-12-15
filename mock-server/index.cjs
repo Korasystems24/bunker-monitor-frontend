@@ -610,6 +610,7 @@ app.get('/api/v1/bunkers/:bunker_id/stats', (req, res) => {
         max_level: parseFloat(Math.max(...maxs).toFixed(4)),
         mass: parseFloat(avg(masses).toFixed(3)),
         volume: parseFloat(avg(volumes).toFixed(4)),
+        sensor_status: null,
       }
     })
 
@@ -620,6 +621,8 @@ app.get('/api/v1/bunkers/:bunker_id/stats', (req, res) => {
     max_level: parseFloat(Math.max(...allLevels).toFixed(4)),
     avg_level: parseFloat((avg(allLevels)).toFixed(4)),
     series,
+    // Мок датчик не роняет: интервалов сбоев нет (контракт — API.md).
+    faults: [],
   })
 })
 
