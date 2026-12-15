@@ -65,6 +65,25 @@ describe('FaultLane', () => {
     ).toBeInTheDocument()
   })
 
+  it('pointer targets of close segments do not overlap, each covers its own mark', () => {
+    // Два сбоя разных типов в 2 мин друг от друга (2 px): узкие отметки с минимальной шириной.
+    const shortLink = { ...link, start: iso(T0 + 41 * MIN), end: iso(T0 + 43 * MIN) }
+    const nextZeros = { ...zeros, start: iso(T0 + 45 * MIN), end: iso(T0 + 46 * MIN) }
+    renderLane([shortLink, nextZeros])
+    const span = (el: Element) => {
+      const x = Number(el.getAttribute('x'))
+      return [x, x + Number(el.getAttribute('width'))]
+    }
+    const marks = [...document.querySelectorAll('[data-fault-mark]')].map(span)
+    const hits = [...document.querySelectorAll('[data-fault-hit]')].map(span)
+    expect(hits).toHaveLength(2)
+    expect(hits[0][1]).toBeLessThanOrEqual(hits[1][0])
+    marks.forEach(([from, to], i) => {
+      expect(hits[i][0]).toBeLessThanOrEqual(from)
+      expect(hits[i][1]).toBeGreaterThanOrEqual(to)
+    })
+  })
+
   it('hover and keyboard focus report the fault with an anchor point', () => {
     const { onActivate } = renderLane([link])
     const target = screen.getByRole('listitem')
@@ -98,10 +117,41 @@ describe('FaultCard', () => {
     expect(card).toHaveTextContent('Проверьте версию MBR (нужна 10.2.6) и перезапустите его')
   })
 
-  it('no action line for faults without one', () => {
+  it('a link fault says what to do', () => {
     render(<FaultCard faults={[link]} anchor={{ x: 200, y: 170 }} chartWidth={460} />)
     const card = screen.getByRole('tooltip')
     expect(card).toHaveTextContent('Нет связи с радаром (RS485)')
+    const hint = card.querySelector('[data-fault-hint]')
+    expect(hint).toHaveTextContent(
+      'Если связь не вернулась сама, перезагрузите ПК с OPC и MBR (перезапуск OPC не помогает)',
+    )
+  })
+
+  it('link faults of different codes in one segment: kind title and the action for both', () => {
+    const noMbr = {
+      ...link,
+      start: iso(T0 + 110 * MIN),
+      end: iso(T0 + 112 * MIN),
+      sensor_status: 1,
+    }
+    render(<FaultCard faults={[link, noMbr]} anchor={{ x: 200, y: 170 }} chartWidth={460} />)
+    const card = screen.getByRole('tooltip')
+    expect(card).toHaveTextContent('Нет связи')
+    expect(card.querySelector('[data-fault-hint]')).toHaveTextContent(
+      'Если связь не вернулась сама, перезагрузите ПК с OPC и MBR и проверьте, что запустился MBR 10.2.6',
+    )
+  })
+
+  it('no action line for a fault without a known action', () => {
+    render(
+      <FaultCard
+        faults={[{ ...link, sensor_status: 42 }]}
+        anchor={{ x: 200, y: 170 }}
+        chartWidth={460}
+      />,
+    )
+    const card = screen.getByRole('tooltip')
+    expect(card).toHaveTextContent('Сбой датчика (код 42)')
     expect(card.querySelectorAll('[data-fault-hint]')).toHaveLength(0)
   })
 

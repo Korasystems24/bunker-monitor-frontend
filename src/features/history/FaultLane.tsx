@@ -1,5 +1,10 @@
 import type { SensorFaultInterval } from '../../types'
-import { FAULT_KIND_COLOR, describeFaults, laneSegments } from '../../lib/sensorFaults'
+import {
+  FAULT_KIND_COLOR,
+  describeFaults,
+  laneHitAreas,
+  laneSegments,
+} from '../../lib/sensorFaults'
 
 /** Space between the bottom of the plot and the lane. */
 export const LANE_OFFSET = 4
@@ -26,7 +31,6 @@ interface Props {
 }
 
 const HIT_PAD_Y = 5
-const HIT_MIN_WIDTH = 10
 
 /**
  * Fault lane under the plot: one segment per fault at exact times, coloured by kind — a state
@@ -41,15 +45,17 @@ export function FaultLane({ xAxisMap, offset, width, faults, activeFault, onActi
   const right = offset.left + offset.width
   const y = offset.top + offset.height + LANE_OFFSET
   const segments = laneSegments(faults, scale, left, right)
+  // Pointer targets wider than a thin mark, but split between close neighbours.
+  const hits = laneHitAreas(segments)
   const activeStart = activeFault?.faults[0]?.start
 
   return (
     <g>
       <rect x={left} y={y} width={offset.width} height={LANE_HEIGHT} rx={1} fill="#1c2230" />
       <g role="list" aria-label="Сбои датчика">
-        {segments.map((seg) => {
+        {segments.map((seg, i) => {
           const info = describeFaults(seg.faults)
-          const hitWidth = Math.max(seg.width, HIT_MIN_WIDTH)
+          const hit = hits[i]
           const activate = () =>
             onActivate({
               faults: seg.faults,
@@ -89,12 +95,14 @@ export function FaultLane({ xAxisMap, offset, width, faults, activeFault, onActi
                   fill="none"
                   stroke="#e2e8f0"
                   strokeWidth={1}
+                  pointerEvents="none"
                 />
               )}
               <rect
-                x={seg.x + seg.width / 2 - hitWidth / 2}
+                data-fault-hit
+                x={hit.x}
                 y={y - HIT_PAD_Y}
-                width={hitWidth}
+                width={hit.width}
                 height={LANE_HEIGHT + 2 * HIT_PAD_Y}
                 fill="transparent"
               />

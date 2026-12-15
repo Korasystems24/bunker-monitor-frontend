@@ -11,7 +11,10 @@ import {
   faultsDuring,
   formatDuration,
   formatFaultPeriod,
+  LANE_HIT_MIN_WIDTH,
+  laneHitAreas,
   laneSegments,
+  type LaneSegment,
   withSeriesGaps,
 } from '../sensorFaults'
 import type { SensorFaultInterval } from '../../types'
@@ -51,14 +54,29 @@ describe('fault kinds and texts', () => {
     expect(new Set(colours).size).toBe(colours.length)
   })
 
-  it('titles are operator texts; hints only where the alert gives an action', () => {
+  it('titles are operator texts', () => {
     expect(faultTitle(2)).toBe('Нет связи с радаром (RS485)')
     expect(faultTitle(98)).toBe('MBR считает неверно')
     expect(faultTitle(99)).toBe('Нулевые данные от радара')
     expect(faultTitle(42)).toBe('Сбой датчика (код 42)')
+  })
+
+  it('every known code says what to do; an unknown code does not', () => {
+    // No exchange with MBR: MBR is not running or hung.
+    expect(faultHint(1)).toBe(
+      'Проверьте, что MBR запущен (нужна 10.2.6); если запущен — перезапустите его',
+    )
+    // RS485 break: only a reboot of the PC has ever ended it, restarting OPC never did.
+    expect(faultHint(2)).toBe(
+      'Если связь не вернулась сама, перезагрузите ПК с OPC и MBR (перезапуск OPC не помогает)',
+    )
+    // Both: the reboot treats RS485 and restarts MBR.
+    expect(faultHint(3)).toBe(
+      'Если связь не вернулась сама, перезагрузите ПК с OPC и MBR и проверьте, что запустился MBR 10.2.6',
+    )
     expect(faultHint(98)).toMatch(/10\.2\.6/)
     expect(faultHint(99)).toMatch(/OPC и MBR/)
-    expect(faultHint(2)).toBeNull()
+    expect(faultHint(42)).toBeNull()
   })
 })
 
@@ -248,5 +266,38 @@ describe('laneSegments', () => {
     expect(segs).toHaveLength(1)
     expect(segs[0].x).toBe(100)
     expect(segs[0].width).toBe(20)
+  })
+})
+
+describe('laneHitAreas', () => {
+  const seg = (x: number, width: number): LaneSegment => ({ x, width, kind: 'link', faults: [] })
+  const span = (a: { x: number; width: number }) => [a.x, a.x + a.width]
+
+  it('a lone narrow segment gets a target of the minimum width around it', () => {
+    const [hit] = laneHitAreas([seg(100, 3)])
+    expect(LANE_HIT_MIN_WIDTH).toBe(10)
+    expect(span(hit)).toEqual([96.5, 106.5])
+  })
+
+  it('a wide segment is its own target', () => {
+    expect(span(laneHitAreas([seg(100, 40)])[0])).toEqual([100, 140])
+  })
+
+  it('close neighbours split the gap in the middle: no overlap, each covers its own mark', () => {
+    const hits = laneHitAreas([seg(100, 3), seg(105, 3), seg(110, 1)])
+    // Marks: [100, 103], [105, 108], [110, 111] — gaps meet at 104 and 109.
+    expect(hits.map(span)).toEqual([
+      [96.5, 104],
+      [104, 109],
+      [109, 115.5],
+    ])
+  })
+
+  it('neighbours further apart than the minimum keep the full minimum width', () => {
+    const hits = laneHitAreas([seg(100, 3), seg(130, 3)])
+    expect(hits.map(span)).toEqual([
+      [96.5, 106.5],
+      [126.5, 136.5],
+    ])
   })
 })

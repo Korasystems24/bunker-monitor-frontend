@@ -48,9 +48,22 @@ const FAULT_TITLE: Record<number, string> = {
   99: 'Нулевые данные от радара',
 }
 
+/**
+ * What the operator does about a fault. Link faults follow the edge history
+ * (notes/sensor-glitches-2026-12-01.md, §Е): an RS485 break has only ever ended with a reboot of
+ * the PC, never with a restart of OPC; «no exchange» means MBR is not running or hung.
+ */
 const FAULT_HINT: Record<number, string> = {
+  1: 'Проверьте, что MBR запущен (нужна 10.2.6); если запущен — перезапустите его',
+  2: 'Если связь не вернулась сама, перезагрузите ПК с OPC и MBR (перезапуск OPC не помогает)',
+  3: 'Если связь не вернулась сама, перезагрузите ПК с OPC и MBR и проверьте, что запустился MBR 10.2.6',
   98: 'Проверьте версию MBR (нужна 10.2.6) и перезапустите его',
   99: 'Проверьте OPC и MBR',
+}
+
+/** Action for a group of one kind with different codes: only link faults have several codes. */
+const KIND_HINT: Partial<Record<FaultKind, string>> = {
+  link: FAULT_HINT[3],
 }
 
 export function faultKind(code: number): FaultKind {
@@ -155,7 +168,7 @@ export function describeFaults(faults: readonly SensorFaultInterval[]): {
   return {
     kind,
     title: sameCode ? faultTitle(code) : FAULT_KIND_LABEL[kind],
-    hint: sameCode ? faultHint(code) : null,
+    hint: sameCode ? faultHint(code) : (KIND_HINT[kind] ?? null),
     period: formatFaultPeriod(Date.parse(first.start), Date.parse(last.end)),
     duration:
       faults.length > 1
@@ -367,4 +380,27 @@ export function laneSegments(
     segments.push({ x: x1, width: x2 - x1, kind, faults: [fault] })
   }
   return segments
+}
+
+/** Least width of the pointer target of a lane segment, so that a 3px mark is easy to hover. */
+export const LANE_HIT_MIN_WIDTH = 10
+
+/**
+ * Pointer targets of lane segments (sorted, not overlapping, as laneSegments gives them): at least
+ * LANE_HIT_MIN_WIDTH around a segment, but never past the middle of the gap to a neighbour — so a
+ * segment never takes the pointer over the mark of another one.
+ */
+export function laneHitAreas(segments: readonly LaneSegment[]): { x: number; width: number }[] {
+  return segments.map((seg, i) => {
+    const end = seg.x + seg.width
+    const centre = seg.x + seg.width / 2
+    const half = Math.max(seg.width, LANE_HIT_MIN_WIDTH) / 2
+    const prev = segments[i - 1]
+    const next = segments[i + 1]
+    const minX = prev ? (prev.x + prev.width + seg.x) / 2 : -Infinity
+    const maxX = next ? (end + next.x) / 2 : Infinity
+    const x1 = Math.min(seg.x, Math.max(centre - half, minX))
+    const x2 = Math.max(end, Math.min(centre + half, maxX))
+    return { x: x1, width: x2 - x1 }
+  })
 }
